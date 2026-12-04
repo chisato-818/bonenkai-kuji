@@ -285,6 +285,22 @@ const store=makeStore();
 let CFG=DEF,H={},SEATS={byT:{},seat:{}};
 const label=i=>CFG.names.length?CFG.names[i]:(i+1)+'番';
 const seatLab=(t,p)=>SEATS.seat[p]!=null?`${t}-${SEATS.seat[p]+1}`:t;
+/* 座席表に出す短い名前：苗字だけ。苗字が同じ人がいるときは、名前を1文字（それでも同じならもう1文字）足す。
+   空白のない長い名前（6文字以上）は先頭4文字。 */
+function shortNames(names){
+  const sp=names.map(n=>{const s=String(n).trim().split(/\s+/);
+    return s.length>1?{f:s[0],g:s.slice(1).join('')}:{f:[...s[0]].length>5?[...s[0]].slice(0,4).join(''):s[0],g:''}});
+  const out=sp.map(x=>x.f);
+  for(let k=1;k<=4;k++){
+    const cnt={};out.forEach(v=>cnt[v]=(cnt[v]||0)+1);
+    let dup=false;
+    out.forEach((v,i)=>{if(cnt[v]>1&&sp[i].g){out[i]=sp[i].f+' '+[...sp[i].g].slice(0,k).join('');dup=true}});
+    if(!dup)break;
+  }
+  return out;
+}
+let SHORT=[];
+const shortLab=i=>CFG.names.length?(SHORT[i]||CFG.names[i]):(i+1)+'番';
 const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at})).sort((a,b)=>a.at-b.at);
 
 /* ---- 配置図（SVG）----
@@ -292,7 +308,7 @@ const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at}
    1卓＝左端 最大3席・下の長い辺 最大5席・右端 最大3席（最大11席）。
    端の席数：定員10〜11→左右3席ずつ、8〜9→2席ずつ、3〜7→1席ずつ。残りを下の辺に置く。
    席番号はU字の順（左端 上→下、下の辺 左→右、右端 下→上）。 */
-const G={SW:90,SH:92,SG:6,EH:66,TW:490,TH:210,EG:8,BW:686,BH:310,GX:40,GY:74,X0:150,Y0:220};
+const G={SW:84,SH:84,SG:4,EH:62,TW:440,TH:194,EG:8,BW:624,BH:286,GX:34,GY:64,X0:125,Y0:215};
 function seatGeom(c){
   c=Math.min(c,MAXSEAT);
   const e=c>=10?3:c>=8?2:c>=3?1:0,bot=c-2*e,tx=G.SW+G.EG;
@@ -302,21 +318,21 @@ function seatGeom(c){
     ...[...Array(bot).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y:G.TH+G.EG,w:G.SW,h:G.SH})),
     ...side(e,tx+G.TW+G.EG).reverse()];
 }
-/* 名前を席の枠に収める：1〜3行のうち、いちばん大きな文字で入る分け方を選ぶ（姓名の空白で分けるのを優先） */
+/* 名前を席の枠に収める：1〜3行のうち、いちばん大きな文字で入る分け方を選ぶ（途中で切るのは避ける） */
 const ew=s=>[...s].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.58),0);
 function fitName(name,w,h){
   const s=String(name).trim(),ch=[...s.replace(/\s+/g,'')],cands=[];
   const parts=s.split(/\s+/);
-  if(parts.length>1)cands.push({l:[parts[0],parts.slice(1).join(' ')],b:2});
-  cands.push({l:[s],b:0});
-  for(const n of [2,3]){const k=Math.ceil(ch.length/n);if(ch.length>n)cands.push({l:[...Array(n).keys()].map(i=>ch.slice(i*k,(i+1)*k).join('')).filter(Boolean),b:0})}
+  if(parts.length>1)cands.push({l:[parts[0],parts.slice(1).join(' ')],b:0});
+  cands.push({l:[s.replace(/\s+/g,'')],b:0});
+  for(const n of [2,3]){const k=Math.ceil(ch.length/n);if(ch.length>n)cands.push({l:[...Array(n).keys()].map(i=>ch.slice(i*k,(i+1)*k).join('')).filter(Boolean),b:0,mid:1})}
   let best=null;
-  for(const c of cands){const fs=Math.min(30,w/Math.max(...c.l.map(ew)),h/(c.l.length*1.12));const sc=fs+c.b;if(!best||sc>best.sc)best={...c,fs,sc}}
+  for(const c of cands){const fs=Math.min(40,w/Math.max(...c.l.map(ew)),h/(c.l.length*1.12));const sc=c.mid?fs*.6:fs;  /* 名前の途中で切る分け方は、よほど大きくなる時だけ */if(!best||sc>best.sc)best={...c,fs,sc}}
   return best;
 }
 function mapSVG(){
   const n=CFG.tables.length,rows=Math.max(1,Math.ceil(n/3));
-  const W=2520,bottom=G.Y0+rows*(G.BH+G.GY)+60,H=bottom+90;
+  const W=G.X0+3*G.BW+2*G.GX+250,bottom=G.Y0+rows*(G.BH+G.GY)+60,H=bottom+90;
   const last=histList().pop();
   let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="座席表">`;
   /* 部屋（VORT 2階会議室） */
@@ -328,8 +344,8 @@ function mapSVG(){
   <ellipse class="rmf" cx="760" cy="150" rx="66" ry="28"/><text class="rmt" x="760" y="150" style="font-size:20px">ゴミ箱</text>
   <ellipse class="rmf" cx="1600" cy="150" rx="66" ry="28"/><text class="rmt" x="1600" y="150" style="font-size:20px">ゴミ箱</text>
   <rect class="rmf" x="45" y="${G.Y0+40}" width="62" height="${rows*(G.BH+G.GY)-120}"/><text class="rmt" x="76" y="${G.Y0+rows*(G.BH+G.GY)/2-40}" style="writing-mode:vertical-rl">椅子×10</text>
-  <g transform="translate(2392 232) rotate(-40)"><rect class="rmf" x="-35" y="-115" width="70" height="230"/><text class="rmt" style="writing-mode:vertical-rl">椅子×8</text></g>
-  <g transform="translate(2392 ${G.Y0+310}) rotate(-40)"><rect class="rmf" x="-35" y="-115" width="70" height="230"/><text class="rmt" style="writing-mode:vertical-rl">椅子×8</text></g>
+  <g transform="translate(${W-130} 232) rotate(-40)"><rect class="rmf" x="-35" y="-115" width="70" height="230"/><text class="rmt" style="writing-mode:vertical-rl">椅子×8</text></g>
+  <g transform="translate(${W-130} ${G.Y0+300}) rotate(-40)"><rect class="rmf" x="-35" y="-115" width="70" height="230"/><text class="rmt" style="writing-mode:vertical-rl">椅子×8</text></g>
   <rect x="34" y="${bottom-8}" width="72" height="72" rx="6" fill="#1f5fa8"/><text class="rmt" x="70" y="${bottom+28}" style="fill:#fff">男</text>
   <rect x="330" y="${bottom-8}" width="72" height="72" rx="6" fill="#6b4fa0"/><text class="rmt" x="366" y="${bottom+28}" style="fill:#fff">女</text>
   <rect class="rmf" x="412" y="${bottom+20}" width="250" height="50"/><text class="rmt" x="537" y="${bottom+45}" style="font-size:20px">給湯室（冷蔵庫）</text>
@@ -340,14 +356,13 @@ function mapSVG(){
     const a=SEATS.byT[t]||[],filled=a.filter(v=>v!=null).length;
     o+=`<g transform="translate(${bx} ${by})">`;
     o+=`<rect class="tbl" x="${G.SW+G.EG}" y="0" width="${G.TW}" height="${G.TH}" rx="10" fill="${c}" fill-opacity=".1" stroke="${c}"/>`;
-    o+=`<text class="tbt" x="${G.SW+G.EG+G.TW/2}" y="${G.TH/2-14}" fill="${c}">${esc(t)}</text>`;
+    o+=`<text class="tbt" x="${G.SW+G.EG+G.TW/2}" y="${G.TH/2-12}" fill="${c}">${esc(t)}</text>`;
     o+=`<text class="tbc" x="${G.SW+G.EG+G.TW/2}" y="${G.TH-24}">${filled} / ${a.length}名</text>`;
     seatGeom(a.length).forEach((g,s)=>{
       const p=a[s];
       if(p==null){o+=`<g class="seat e" transform="translate(${g.x} ${g.y})"><rect width="${g.w}" height="${g.h}" rx="10"/><text class="sn" x="${g.w/2}" y="${g.h/2}">${s+1}</text></g>`;return}
-      /* 下の辺の席は番号の下に名前、背の低い端の席は番号の横を空けて名前を枠いっぱいに */
-      const low=g.h<80,f=low?fitName(label(p),g.w-30,g.h-8):fitName(label(p),g.w-10,g.h-20);
-      const lh=f.fs*1.12,y0=(low?g.h/2:12+(g.h-12)/2)-(f.l.length-1)*lh/2;
+      /* 左上に席番号、その下に短い名前（苗字）を枠いっぱいに */
+      const f=fitName(shortLab(p),g.w-12,g.h-24),lh=f.fs*1.12,y0=12+(g.h-12)/2-(f.l.length-1)*lh/2;
       const nw=last&&last.p===p?' nw':'';
       o+=`<g class="seat f${nw}" transform="translate(${g.x} ${g.y})"><title>${esc(label(p))}（${esc(t)}-${s+1}）</title><rect width="${g.w}" height="${g.h}" rx="10" fill="${c}" stroke="${c}"/>`;
       o+=`<text class="sn" x="7" y="5">${s+1}</text>`;
@@ -361,7 +376,7 @@ function mapSVG(){
 const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]);
 
 function render(){
-  SEATS=seatsOf(CFG,H);
+  SEATS=seatsOf(CFG,H);SHORT=shortNames(CFG.names);
   const rem=remaining(),hl=histList();
   $('sub').textContent=`出席者 ${CFG.n}名 ・ テーブル ${CFG.tables[0]}〜${CFG.tables[CFG.tables.length-1]}（${CFG.tables.length}卓）`;
   $('left').textContent=rem.length;$('tot').textContent=CFG.n;
