@@ -308,7 +308,7 @@ const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at}
    1卓＝左端 最大3席・下の長い辺 最大5席・右端 最大3席（最大11席）。
    端の席数：定員10〜11→左右3席ずつ、8〜9→2席ずつ、3〜7→1席ずつ。残りを下の辺に置く。
    席番号はU字の順（左端 上→下、下の辺 左→右、右端 下→上）。 */
-const G={SW:84,SH:84,SG:4,EH:62,TW:440,TH:194,EG:8,BW:624,BH:286,GX:34,GY:64,X0:125,Y0:215};
+const G={SW:92,SH:84,SG:4,EH:66,TW:276,TH:206,EG:8,BW:476,BH:298,GX:40,GY:40,X0:125,Y0:200};  /* 下の辺の席はテーブルより左右にはみ出してよい */
 function seatGeom(c){
   c=Math.min(c,MAXSEAT);
   const e=c>=10?3:c>=8?2:c>=3?1:0,bot=c-2*e,tx=G.SW+G.EG;
@@ -332,24 +332,24 @@ function fitName(name,w,h){
 }
 function mapSVG(){
   const n=CFG.tables.length,rows=Math.max(1,Math.ceil(n/3));
-  const W=G.X0+3*G.BW+2*G.GX+250,bottom=G.Y0+rows*(G.BH+G.GY)+60,H=bottom+90;
+  const W=G.X0+3*G.BW+2*G.GX+250,bottom=G.Y0+rows*(G.BH+G.GY)+30,H=bottom+90;
   const last=histList().pop();
   let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="座席表">`;
   /* 部屋（VORT 2階会議室） */
   o+=`<rect class="rm" x="20" y="20" width="${W-40}" height="${H-40}"/>
   <line class="rm" x1="60" y1="210" x2="230" y2="50"/><line class="rm" x1="40" y1="230" x2="40" y2="520"/>
-  <ellipse class="rmf" cx="330" cy="140" rx="110" ry="58"/><text class="rmt" x="330" y="140">カトラリー類</text>
-  <rect class="rmf" x="600" y="50" width="700" height="38"/><text class="rmt" x="950" y="69" style="font-size:20px">テレビ</text>
-  <rect class="rmf" x="1500" y="34" width="240" height="62"/><text class="rmt" x="1620" y="65">オートレジ</text>
-  <ellipse class="rmf" cx="760" cy="150" rx="66" ry="28"/><text class="rmt" x="760" y="150" style="font-size:20px">ゴミ箱</text>
-  <ellipse class="rmf" cx="1600" cy="150" rx="66" ry="28"/><text class="rmt" x="1600" y="150" style="font-size:20px">ゴミ箱</text>
+  <ellipse class="rmf" cx="330" cy="125" rx="110" ry="54"/><text class="rmt" x="330" y="125">カトラリー類</text>
+  <rect class="rmf" x="${W*.27}" y="50" width="${W*.31}" height="38"/><text class="rmt" x="${W*.425}" y="69" style="font-size:20px">テレビ</text>
+  <rect class="rmf" x="${W*.67}" y="34" width="240" height="62"/><text class="rmt" x="${W*.67+120}" y="65">オートレジ</text>
+  <ellipse class="rmf" cx="${W*.34}" cy="140" rx="66" ry="28"/><text class="rmt" x="${W*.34}" y="140" style="font-size:20px">ゴミ箱</text>
+  <ellipse class="rmf" cx="${W*.72}" cy="140" rx="66" ry="28"/><text class="rmt" x="${W*.72}" y="140" style="font-size:20px">ゴミ箱</text>
   <rect class="rmf" x="45" y="${G.Y0+40}" width="62" height="${rows*(G.BH+G.GY)-120}"/><text class="rmt" x="76" y="${G.Y0+rows*(G.BH+G.GY)/2-40}" style="writing-mode:vertical-rl">椅子×10</text>
   <g transform="translate(${W-130} 232) rotate(-40)"><rect class="rmf" x="-35" y="-115" width="70" height="230"/><text class="rmt" style="writing-mode:vertical-rl">椅子×8</text></g>
   <g transform="translate(${W-130} ${G.Y0+300}) rotate(-40)"><rect class="rmf" x="-35" y="-115" width="70" height="230"/><text class="rmt" style="writing-mode:vertical-rl">椅子×8</text></g>
   <rect x="34" y="${bottom-8}" width="72" height="72" rx="6" fill="#1f5fa8"/><text class="rmt" x="70" y="${bottom+28}" style="fill:#fff">男</text>
   <rect x="330" y="${bottom-8}" width="72" height="72" rx="6" fill="#6b4fa0"/><text class="rmt" x="366" y="${bottom+28}" style="fill:#fff">女</text>
   <rect class="rmf" x="412" y="${bottom+20}" width="250" height="50"/><text class="rmt" x="537" y="${bottom+45}" style="font-size:20px">給湯室（冷蔵庫）</text>
-  <rect class="rmf" x="900" y="${bottom}" width="820" height="64"/><text class="rmt" x="1310" y="${bottom+32}">椅子×12</text>`;
+  <rect class="rmf" x="${W*.40}" y="${bottom}" width="${W*.37}" height="64"/><text class="rmt" x="${W*.585}" y="${bottom+32}">椅子×12</text>`;
   /* テーブルと席 */
   CFG.tables.forEach((t,i)=>{
     const bx=G.X0+(i%3)*(G.BW+G.GX),by=G.Y0+Math.floor(i/3)*(G.BH+G.GY),c=col(i);
