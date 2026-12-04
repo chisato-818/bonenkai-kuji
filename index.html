@@ -241,7 +241,7 @@ function pickT(cfg,hist,p){
 /* 席（椅子）の割り当て：
    各テーブルの席番号は 1〜定員。くじでテーブルが決まったら、そのテーブルの空き席からランダムに1つ選ぶ。
    席番号のない古い記録は、引いた順に空いている若い番号の席に入れて表示する。 */
-const MAXSEAT=12;
+const MAXSEAT=11;
 function seatsOf(cfg,hist){
   const byT={},seat={};
   cfg.tables.forEach((t,i)=>byT[t]=Array(Math.min(cfg.caps[i]||0,MAXSEAT)).fill(null));
@@ -288,19 +288,19 @@ const seatLab=(t,p)=>SEATS.seat[p]!=null?`${t}-${SEATS.seat[p]+1}`:t;
 const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at})).sort((a,b)=>a.at-b.at);
 
 /* ---- 配置図（SVG）----
-   1卓＝上の長い辺に最大5席・下の長い辺に最大5席・右端1席・左端1席（最大12席）。
-   定員10以下なら端の席は使わない。11なら右端、12なら左端も使う。
-   席番号は左上から時計回り（上の辺 左→右、右端、下の辺 右→左、左端）。 */
-const G={SW:90,SH:92,SG:6,TW:490,TH:150,EG:8,BW:686,BH:350,GX:40,GY:74,X0:150,Y0:250};
+   上（テレビ側）が前。前側の長い辺には椅子を置かず、左右の短い辺と下の長い辺だけに置く。
+   1卓＝左端 最大3席・下の長い辺 最大5席・右端 最大3席（最大11席）。
+   端の席数：定員10〜11→左右3席ずつ、8〜9→2席ずつ、3〜7→1席ずつ。残りを下の辺に置く。
+   席番号はU字の順（左端 上→下、下の辺 左→右、右端 下→上）。 */
+const G={SW:90,SH:92,SG:6,EH:66,TW:490,TH:210,EG:8,BW:686,BH:310,GX:40,GY:74,X0:150,Y0:220};
 function seatGeom(c){
   c=Math.min(c,MAXSEAT);
-  const top=c>=10?5:Math.ceil(c/2),bot=c>=10?5:Math.floor(c/2),tx=G.SW+G.EG,ty=G.SH+G.EG;
-  const row=(n,y)=>{const w=n*G.SW+(n-1)*G.SG,x0=tx+(G.TW-w)/2;return [...Array(n).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y}))};
-  const ey=ty+(G.TH-G.SH)/2,out=[...row(top,0)];
-  if(c>=11)out.push({x:tx+G.TW+G.EG,y:ey});
-  out.push(...row(bot,ty+G.TH+G.EG).reverse());
-  if(c>=12)out.push({x:0,y:ey});
-  return out;
+  const e=c>=10?3:c>=8?2:c>=3?1:0,bot=c-2*e,tx=G.SW+G.EG;
+  const side=(n,x)=>{const h=n*G.EH+(n-1)*G.SG,y0=(G.TH-h)/2;return [...Array(n).keys()].map(k=>({x,y:y0+k*(G.EH+G.SG),w:G.SW,h:G.EH}))};
+  const w=bot*G.SW+(bot-1)*G.SG,x0=tx+(G.TW-w)/2;
+  return [...side(e,0),
+    ...[...Array(bot).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y:G.TH+G.EG,w:G.SW,h:G.SH})),
+    ...side(e,tx+G.TW+G.EG).reverse()];
 }
 /* 名前を席の枠に収める：1〜3行のうち、いちばん大きな文字で入る分け方を選ぶ（姓名の空白で分けるのを優先） */
 const ew=s=>[...s].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.58),0);
@@ -339,17 +339,19 @@ function mapSVG(){
     const bx=G.X0+(i%3)*(G.BW+G.GX),by=G.Y0+Math.floor(i/3)*(G.BH+G.GY),c=col(i);
     const a=SEATS.byT[t]||[],filled=a.filter(v=>v!=null).length;
     o+=`<g transform="translate(${bx} ${by})">`;
-    o+=`<rect class="tbl" x="${G.SW+G.EG}" y="${G.SH+G.EG}" width="${G.TW}" height="${G.TH}" rx="10" fill="${c}" fill-opacity=".1" stroke="${c}"/>`;
-    o+=`<text class="tbt" x="${G.SW+G.EG+G.TW/2}" y="${G.SH+G.EG+G.TH/2-14}" fill="${c}">${esc(t)}</text>`;
-    o+=`<text class="tbc" x="${G.SW+G.EG+G.TW/2}" y="${G.SH+G.EG+G.TH-16}">${filled} / ${a.length}名</text>`;
+    o+=`<rect class="tbl" x="${G.SW+G.EG}" y="0" width="${G.TW}" height="${G.TH}" rx="10" fill="${c}" fill-opacity=".1" stroke="${c}"/>`;
+    o+=`<text class="tbt" x="${G.SW+G.EG+G.TW/2}" y="${G.TH/2-14}" fill="${c}">${esc(t)}</text>`;
+    o+=`<text class="tbc" x="${G.SW+G.EG+G.TW/2}" y="${G.TH-24}">${filled} / ${a.length}名</text>`;
     seatGeom(a.length).forEach((g,s)=>{
       const p=a[s];
-      if(p==null){o+=`<g class="seat e" transform="translate(${g.x} ${g.y})"><rect width="${G.SW}" height="${G.SH}" rx="10"/><text class="sn" x="${G.SW/2}" y="${G.SH/2}">${s+1}</text></g>`;return}
-      const f=fitName(label(p),G.SW-10,G.SH-20),lh=f.fs*1.12,y0=12+(G.SH-12)/2-(f.l.length-1)*lh/2;
+      if(p==null){o+=`<g class="seat e" transform="translate(${g.x} ${g.y})"><rect width="${g.w}" height="${g.h}" rx="10"/><text class="sn" x="${g.w/2}" y="${g.h/2}">${s+1}</text></g>`;return}
+      /* 下の辺の席は番号の下に名前、背の低い端の席は番号の横を空けて名前を枠いっぱいに */
+      const low=g.h<80,f=low?fitName(label(p),g.w-30,g.h-8):fitName(label(p),g.w-10,g.h-20);
+      const lh=f.fs*1.12,y0=(low?g.h/2:12+(g.h-12)/2)-(f.l.length-1)*lh/2;
       const nw=last&&last.p===p?' nw':'';
-      o+=`<g class="seat f${nw}" transform="translate(${g.x} ${g.y})"><title>${esc(label(p))}（${esc(t)}-${s+1}）</title><rect width="${G.SW}" height="${G.SH}" rx="10" fill="${c}" stroke="${c}"/>`;
+      o+=`<g class="seat f${nw}" transform="translate(${g.x} ${g.y})"><title>${esc(label(p))}（${esc(t)}-${s+1}）</title><rect width="${g.w}" height="${g.h}" rx="10" fill="${c}" stroke="${c}"/>`;
       o+=`<text class="sn" x="7" y="5">${s+1}</text>`;
-      o+=f.l.map((l,k)=>`<text x="${G.SW/2}" y="${(y0+k*lh).toFixed(1)}" style="font-size:${f.fs.toFixed(1)}px">${esc(l)}</text>`).join('');
+      o+=f.l.map((l,k)=>`<text x="${g.w/2}" y="${(y0+k*lh).toFixed(1)}" style="font-size:${f.fs.toFixed(1)}px">${esc(l)}</text>`).join('');
       o+=`</g>`;
     });
     o+=`</g>`;
