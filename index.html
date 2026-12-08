@@ -288,7 +288,7 @@ const label=i=>CFG.names.length?CFG.names[i]:(i+1)+'番';
 const seatLab=(t,p)=>SEATS.seat[p]!=null?`${t}-${SEATS.seat[p]+1}`:t;
 /* 座席表に出す短い名前：苗字だけ。苗字が同じ人がいるときは、名前を1文字（それでも同じならもう1文字）足す。
    空白のない長い名前（6文字以上）は先頭4文字。呼び名が決まっている人は NICK の呼び名を出す。 */
-const NICK={"Ramraje Amit":"アミト","CHIU YU CHIH":"キュウ"};
+const NICK={"Ramraje Amit":"アミト","CHIU YU CHIH":"キュウ","西澤 泰夫":"西澤 社長"};
 function shortNames(names){
   const sp=names.map(n=>{if(NICK[String(n).trim()])return {f:NICK[String(n).trim()],g:''};const s=String(n).trim().split(/\s+/);
     return s.length>1?{f:s[0],g:s.slice(1).join('')}:{f:[...s[0]].length>5?[...s[0]].slice(0,4).join(''):s[0],g:''}});
