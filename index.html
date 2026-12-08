@@ -412,7 +412,13 @@ function mapSVG(){
 }
 const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]);
 
+/* 抽選の演出中は、いま引いている人の結果を一覧・座席表・残り人数に出さない（大きく表示されるまで隠す） */
 function render(){
+  const H0=H;
+  if(busy&&hideP!=null&&H['p'+hideP]){H={...H};delete H['p'+hideP]}
+  try{renderView()}finally{H=H0}
+}
+function renderView(){
   SEATS=seatsOf(CFG,H);SHORT=shortNames(CFG.names);
   const rem=remaining(),hl=histList();
   $('sub').textContent=`出席者 ${CFG.n}名 ・ テーブル ${CFG.tables[0]}〜${CFG.tables[CFG.tables.length-1]}（${CFG.tables.length}卓）`;
@@ -440,13 +446,13 @@ function show(who,t,p){
   $('tkLab').textContent=i<0?'テーブル':s!=null?`テーブル ${t} の ${s+1}番の席です！`:`テーブル ${t} です！`;
 }
 
-let busy=false,anim=null;
-const stopAnim=()=>{if(anim){clearInterval(anim);anim=null}busy=false};
+let busy=false,anim=null,hideP=null;
+const stopAnim=()=>{if(anim){clearInterval(anim);anim=null}busy=false;hideP=null};
 function draw(pick){
   if(busy)return;
   const named=CFG.names.length>0;
   if(named&&(pick==null||H['p'+pick]))return;
-  busy=true;render();
+  busy=true;hideP=named?pick:null;render();
   let res=null,fail=false,target=named?pick:null;
   store.tx(cur=>{
     const cfg=norm(cur.cfg),hist=cur.hist||{};
@@ -454,7 +460,7 @@ function draw(pick){
     if(p==null||hist['p'+p]){target=p;return}       // 既に引いている／全員済み → 書き込まない
     const t=pickT(cfg,hist,p);if(!t)return;
     const s=pickS(cfg,hist,t,p);
-    hist['p'+p]=s==null?{t,at:Date.now()}:{t,s,at:Date.now()};cur.hist=hist;target=p;return cur;
+    hist['p'+p]=s==null?{t,at:Date.now()}:{t,s,at:Date.now()};cur.hist=hist;target=p;if(busy)hideP=p;return cur;
   }).then(v=>{const h=target!=null&&(v.hist||{})['p'+target];if(h)res={p:target,t:h.t};else fail='full'})
     .catch(()=>{fail=true});
 
