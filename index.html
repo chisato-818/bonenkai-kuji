@@ -226,18 +226,24 @@ const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.
 
 /* テーブル選び：
    ① 定員に空きがあるテーブルだけが候補（同時に引いても定員オーバーしない）
-   ② 1卓に入る同じ部署の人数の上限＝部署の人数÷テーブル数（切り上げ）。
+   ② 部署と男女のそれぞれで、1卓に入る人数の上限＝その人数÷テーブル数（切り上げ）。
       この人をそのテーブルに入れても、まだ引いていない全員を上限内で座らせられるテーブルだけに絞る
-      （終盤に「空いている卓には同じ部署の人がもういる」状態にならないように、先を見て決める）
-   ③ その中で「同じ部署の人がいちばん少ないテーブル」に絞る（部署がばらける）
+      （終盤に「空いている卓には同じ部署・同じ性別の人がもう多い」状態にならないように、先を見て決める）
+   ③ その中で「同じ部署の人がいちばん少ない」→「同じ性別の人がいちばん少ない」テーブルに絞る
    ④ 最後は空き席の数に応じたランダム（くじの箱から1枚引くのと同じ） */
-function deptLimit(cfg){
+/* 男女をそろえるための名簿（女性）。ここにない人は男性として扱う */
+const FEMALE=new Set(["長田 晃子","伊東 祐香","酒井 理沙","入江 文那","保坂 笑璃","長門 美佑","松本 夏実","山口 みお","星野 晃葉","高橋 千里","佐々木 郁"]);
+const ATTRS=[
+  (cfg,i)=>cfg.depts[i]||'',                                                            // 部署
+  (cfg,i)=>cfg.names.length?(FEMALE.has(String(cfg.names[i]||'').trim())?'女性':'男性'):''  // 男女
+];
+function attrLimit(cfg,key){
   const T=cfg.tables.length||1,sz={};
-  for(let i=0;i<cfg.n;i++){const d=cfg.depts[i]||'';if(d)sz[d]=(sz[d]||0)+1}
+  for(let i=0;i<cfg.n;i++){const d=key(cfg,i);if(d)sz[d]=(sz[d]||0)+1}
   const lim={};Object.keys(sz).forEach(d=>lim[d]=Math.ceil(sz[d]/T));
   return lim;
 }
-/* まだ引いていない人を、テーブルの空き席と部署の上限を守って全員座らせられるか（小さな最大フロー） */
+/* まだ引いていない人を、テーブルの空き席とグループ（部署・男女）の上限を守って全員座らせられるか（小さな最大フロー） */
 function canSeatRest(cfg,free,dcnt,rest,lim){
   const T=cfg.tables.length,ds=Object.keys(rest),D=ds.length,N=D+T+2,S=N-2,K=N-1;
   const cap=Array.from({length:N},()=>new Array(N).fill(0));
@@ -256,26 +262,61 @@ function canSeatRest(cfg,free,dcnt,rest,lim){
   }
   return flow>=need;
 }
+/* 部署と男女の上限を「同時に」守って、まだ引いていない全員を座らせられるかを試す。
+   人数の少ないグループの人から順に、上限内で空き席のいちばん多いテーブルへ入れてみる（並び順を変えて数回）。 */
+function canComplete(cfg,hist,p,t0,A,tries=10){
+  const T=cfg.tables,free={},cnt=A.map(()=>({}));
+  T.forEach((t,i)=>free[t]=cfg.caps[i]||0);
+  const put=(i,t)=>{free[t]--;A.forEach((a,k)=>{const g=ATTRS[k](cfg,i);if(g){const c=cnt[k][t]=cnt[k][t]||{};c[g]=(c[g]||0)+1}})};
+  Object.entries(hist).forEach(([k,h])=>{if(free[h.t]!=null)put(+k.slice(1),h.t)});
+  put(p,t0);
+  if(free[t0]<0)return false;
+  const fits=(i,t)=>free[t]>0&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]});
+  const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
+  const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0);
+  const base={free:{...free},cnt:cnt.map(c=>{const o={};Object.keys(c).forEach(t=>o[t]={...c[t]});return o})};
+  for(let tr=0;tr<tries;tr++){
+    Object.assign(free,base.free);base.cnt.forEach((c,k)=>{cnt[k]={};Object.keys(c).forEach(t=>cnt[k][t]={...c[t]})});
+    const order=rest.map(i=>({i,r:scar(i)+Math.random()*(tr?0.02:0)})).sort((x,y)=>y.r-x.r).map(x=>x.i);
+    let okAll=true;
+    for(const i of order){
+      const c=T.filter(t=>fits(i,t));if(!c.length){okAll=false;break}
+      /* 入れたあとに、その人のグループの「残り枠」がいちばん多く残るテーブル（＝余裕のある卓）を選ぶ */
+      const room=t=>Math.min(free[t],...A.map((a,k)=>{const g=ATTRS[k](cfg,i);return g?a.lim[g]-((cnt[k][t]||{})[g]||0):1e9}));
+      const m=Math.max(...c.map(room));const best=c.filter(t=>room(t)===m);
+      put(i,best[Math.floor(Math.random()*best.length)]);
+    }
+    if(okAll)return true;
+  }
+  return false;
+}
 function pickT(cfg,hist,p){
-  const cnt={},dc={},dcnt={},dept=cfg.depts[p]||'';
-  Object.entries(hist).forEach(([k,h])=>{cnt[h.t]=(cnt[h.t]||0)+1;
-    const d=cfg.depts[+k.slice(1)]||'';if(d){(dcnt[h.t]=dcnt[h.t]||{})[d]=((dcnt[h.t]||{})[d]||0)+1}
-    if(dept&&d===dept)dc[h.t]=(dc[h.t]||0)+1});
-  let cand=cfg.tables.map((t,i)=>({t,free:(cfg.caps[i]||0)-(cnt[t]||0),d:dc[t]||0})).filter(x=>x.free>0);
+  const cnt={};
+  Object.values(hist).forEach(h=>cnt[h.t]=(cnt[h.t]||0)+1);
+  let cand=cfg.tables.map((t,i)=>({t,free:(cfg.caps[i]||0)-(cnt[t]||0)})).filter(x=>x.free>0);
   if(!cand.length)return null;
-  /* ② 先を見て、全員を上限内で座らせられるテーブルだけ残す（どれもだめなら②は使わない） */
-  const lim=deptLimit(cfg),rest={};
-  for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i])continue;const d=cfg.depts[i]||'';rest[d]=(rest[d]||0)+1}
   const free={};cand.forEach(x=>free[x.t]=x.free);
-  const ok=cand.filter(x=>{
-    if(dept&&x.d>=lim[dept])return false;
-    const f2={...free,[x.t]:x.free-1},d2={};
-    Object.keys(dcnt).forEach(t=>d2[t]={...dcnt[t]});
-    if(dept){(d2[x.t]=d2[x.t]||{})[dept]=(d2[x.t][dept]||0)+1}
-    return canSeatRest(cfg,f2,d2,rest,lim);
+  /* グループ（部署・男女）ごとに、各テーブルの人数・上限・まだ引いていない人数を数える */
+  const A=ATTRS.map(key=>{
+    const me=key(cfg,p),dcnt={},rest={};
+    Object.entries(hist).forEach(([k,h])=>{const d=key(cfg,+k.slice(1));if(d){(dcnt[h.t]=dcnt[h.t]||{})[d]=((dcnt[h.t]||{})[d]||0)+1}});
+    for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i])continue;const d=key(cfg,i);rest[d]=(rest[d]||0)+1}
+    return {me,dcnt,rest,lim:attrLimit(cfg,key)};
   });
-  if(ok.length)cand=ok;
-  if(dept){const m=Math.min(...cand.map(x=>x.d));cand=cand.filter(x=>x.d===m)}
+  const same=(a,t)=>a.me?((a.dcnt[t]||{})[a.me]||0):0;
+  /* ② 先を見て、全員を上限内で座らせられるテーブルだけ残す（どれもだめなら②は使わない） */
+  const ok=cand.filter(x=>A.every(a=>{
+    if(a.me&&same(a,x.t)>=a.lim[a.me])return false;
+    const f2={...free,[x.t]:x.free-1},d2={};
+    Object.keys(a.dcnt).forEach(t=>d2[t]={...a.dcnt[t]});
+    if(a.me){(d2[x.t]=d2[x.t]||{})[a.me]=(d2[x.t][a.me]||0)+1}
+    return canSeatRest(cfg,f2,d2,a.rest,a.lim);
+  })&&canComplete(cfg,hist,p,x.t,A));
+  /* 見つからないときは、試す回数を増やしてもう一度だけ探す */
+  const ok2=ok.length?ok:cand.filter(x=>A.every(a=>!a.me||same(a,x.t)<a.lim[a.me])&&canComplete(cfg,hist,p,x.t,A,300));
+  if(ok2.length)cand=ok2;
+  /* ③ 部署 → 男女 の順に、同じグループの人が少ないテーブルに絞る */
+  A.forEach(a=>{if(a.me){const m=Math.min(...cand.map(x=>same(a,x.t)));cand=cand.filter(x=>same(a,x.t)===m)}});
   const box=[];cand.forEach(x=>{for(let k=0;k<x.free;k++)box.push(x.t)});
   return box[rnd(box.length)];
 }
