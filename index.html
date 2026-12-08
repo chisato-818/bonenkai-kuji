@@ -226,15 +226,100 @@ const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.
 
 /* テーブル選び：
    ① 定員に空きがあるテーブルだけが候補（同時に引いても定員オーバーしない）
-   ② その中で「同じ部署の人がいちばん少ないテーブル」に絞る（部署がばらける）
-   ③ 最後は空き席の数に応じたランダム（くじの箱から1枚引くのと同じ） */
+   ② 部署・男女・社長部長のそれぞれで、1卓に入る人数の上限＝その人数÷テーブル数（切り上げ）。
+      この人をそのテーブルに入れても、まだ引いていない全員を上限内で座らせられるテーブルだけに絞る
+      （終盤に「空いている卓には同じ部署・同じ性別の人がもう多い」状態にならないように、先を見て決める）
+   ③ その中で「同じ部署の人がいちばん少ない」→「同じ性別の人がいちばん少ない」テーブルに絞る
+   ④ 最後は空き席の数に応じたランダム（くじの箱から1枚引くのと同じ） */
+/* 男女をそろえるための名簿（女性）。ここにない人は男性として扱う */
+const FEMALE=new Set(["長田 晃子","伊東 祐香","酒井 理沙","入江 文那","保坂 笑璃","長門 美佑","松本 夏実","山口 みお","星野 晃葉","高橋 千里","佐々木 郁"]);
+/* 社長・部長。ばらけるように、1卓に1名までにする */
+const BOSS=new Set(["西澤 泰夫","堀込 吉伸","橋本 敦司","尾関 拓治","稲生 哲治"]);
+const ATTRS=[
+  (cfg,i)=>cfg.depts[i]||'',                                                            // 部署
+  (cfg,i)=>cfg.names.length?(FEMALE.has(String(cfg.names[i]||'').trim())?'女性':'男性'):'', // 男女
+  (cfg,i)=>BOSS.has(String(cfg.names[i]||'').trim())?'役職者':''                         // 社長・部長（1卓に1名まで）
+];
+function attrLimit(cfg,key){
+  const T=cfg.tables.length||1,sz={};
+  for(let i=0;i<cfg.n;i++){const d=key(cfg,i);if(d)sz[d]=(sz[d]||0)+1}
+  const lim={};Object.keys(sz).forEach(d=>lim[d]=Math.ceil(sz[d]/T));
+  return lim;
+}
+/* まだ引いていない人を、テーブルの空き席とグループ（部署・男女）の上限を守って全員座らせられるか（小さな最大フロー） */
+function canSeatRest(cfg,free,dcnt,rest,lim){
+  const T=cfg.tables.length,ds=Object.keys(rest),D=ds.length,N=D+T+2,S=N-2,K=N-1;
+  const cap=Array.from({length:N},()=>new Array(N).fill(0));
+  let need=0;
+  ds.forEach((d,j)=>{cap[S][j]=rest[d];need+=rest[d];
+    cfg.tables.forEach((t,i)=>{cap[j][D+i]=d?Math.max(0,lim[d]-((dcnt[t]||{})[d]||0)):1e9})});
+  cfg.tables.forEach((t,i)=>cap[D+i][K]=Math.max(0,free[t]||0));
+  let flow=0;
+  for(;;){
+    const prev=new Array(N).fill(-1);prev[S]=S;const q=[S];
+    while(q.length&&prev[K]<0){const u=q.shift();for(let v=0;v<N;v++)if(prev[v]<0&&cap[u][v]>0){prev[v]=u;q.push(v)}}
+    if(prev[K]<0)break;
+    let f=1e9;for(let v=K;v!==S;v=prev[v])f=Math.min(f,cap[prev[v]][v]);
+    for(let v=K;v!==S;v=prev[v]){cap[prev[v]][v]-=f;cap[v][prev[v]]+=f}
+    flow+=f;
+  }
+  return flow>=need;
+}
+/* 部署と男女の上限を「同時に」守って、まだ引いていない全員を座らせられるかを試す。
+   人数の少ないグループの人から順に、上限内で空き席のいちばん多いテーブルへ入れてみる（並び順を変えて数回）。 */
+function canComplete(cfg,hist,p,t0,A,tries=10){
+  const T=cfg.tables,free={},cnt=A.map(()=>({}));
+  T.forEach((t,i)=>free[t]=cfg.caps[i]||0);
+  const put=(i,t)=>{free[t]--;A.forEach((a,k)=>{const g=ATTRS[k](cfg,i);if(g){const c=cnt[k][t]=cnt[k][t]||{};c[g]=(c[g]||0)+1}})};
+  Object.entries(hist).forEach(([k,h])=>{if(free[h.t]!=null)put(+k.slice(1),h.t)});
+  put(p,t0);
+  if(free[t0]<0)return false;
+  const fits=(i,t)=>free[t]>0&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]});
+  const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
+  const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0);
+  const base={free:{...free},cnt:cnt.map(c=>{const o={};Object.keys(c).forEach(t=>o[t]={...c[t]});return o})};
+  for(let tr=0;tr<tries;tr++){
+    Object.assign(free,base.free);base.cnt.forEach((c,k)=>{cnt[k]={};Object.keys(c).forEach(t=>cnt[k][t]={...c[t]})});
+    const order=rest.map(i=>({i,r:scar(i)+Math.random()*(tr?0.02:0)})).sort((x,y)=>y.r-x.r).map(x=>x.i);
+    let okAll=true;
+    for(const i of order){
+      const c=T.filter(t=>fits(i,t));if(!c.length){okAll=false;break}
+      /* 入れたあとに、その人のグループの「残り枠」がいちばん多く残るテーブル（＝余裕のある卓）を選ぶ */
+      const room=t=>Math.min(free[t],...A.map((a,k)=>{const g=ATTRS[k](cfg,i);return g?a.lim[g]-((cnt[k][t]||{})[g]||0):1e9}));
+      const m=Math.max(...c.map(room));const best=c.filter(t=>room(t)===m);
+      put(i,best[Math.floor(Math.random()*best.length)]);
+    }
+    if(okAll)return true;
+  }
+  return false;
+}
 function pickT(cfg,hist,p){
-  const cnt={},dc={},dept=cfg.depts[p]||'';
-  Object.entries(hist).forEach(([k,h])=>{cnt[h.t]=(cnt[h.t]||0)+1;
-    if(dept&&cfg.depts[+k.slice(1)]===dept)dc[h.t]=(dc[h.t]||0)+1});
-  let cand=cfg.tables.map((t,i)=>({t,free:(cfg.caps[i]||0)-(cnt[t]||0),d:dc[t]||0})).filter(x=>x.free>0);
+  const cnt={};
+  Object.values(hist).forEach(h=>cnt[h.t]=(cnt[h.t]||0)+1);
+  let cand=cfg.tables.map((t,i)=>({t,free:(cfg.caps[i]||0)-(cnt[t]||0)})).filter(x=>x.free>0);
   if(!cand.length)return null;
-  if(dept){const m=Math.min(...cand.map(x=>x.d));cand=cand.filter(x=>x.d===m)}
+  const free={};cand.forEach(x=>free[x.t]=x.free);
+  /* グループ（部署・男女）ごとに、各テーブルの人数・上限・まだ引いていない人数を数える */
+  const A=ATTRS.map(key=>{
+    const me=key(cfg,p),dcnt={},rest={};
+    Object.entries(hist).forEach(([k,h])=>{const d=key(cfg,+k.slice(1));if(d){(dcnt[h.t]=dcnt[h.t]||{})[d]=((dcnt[h.t]||{})[d]||0)+1}});
+    for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i])continue;const d=key(cfg,i);rest[d]=(rest[d]||0)+1}
+    return {me,dcnt,rest,lim:attrLimit(cfg,key)};
+  });
+  const same=(a,t)=>a.me?((a.dcnt[t]||{})[a.me]||0):0;
+  /* ② 先を見て、全員を上限内で座らせられるテーブルだけ残す（どれもだめなら②は使わない） */
+  const ok=cand.filter(x=>A.every(a=>{
+    if(a.me&&same(a,x.t)>=a.lim[a.me])return false;
+    const f2={...free,[x.t]:x.free-1},d2={};
+    Object.keys(a.dcnt).forEach(t=>d2[t]={...a.dcnt[t]});
+    if(a.me){(d2[x.t]=d2[x.t]||{})[a.me]=(d2[x.t][a.me]||0)+1}
+    return canSeatRest(cfg,f2,d2,a.rest,a.lim);
+  })&&canComplete(cfg,hist,p,x.t,A));
+  /* 見つからないときは、試す回数を増やしてもう一度だけ探す */
+  const ok2=ok.length?ok:cand.filter(x=>A.every(a=>!a.me||same(a,x.t)<a.lim[a.me])&&canComplete(cfg,hist,p,x.t,A,300));
+  if(ok2.length)cand=ok2;
+  /* ③ 部署 → 男女 の順に、同じグループの人が少ないテーブルに絞る */
+  A.forEach(a=>{if(a.me){const m=Math.min(...cand.map(x=>same(a,x.t)));cand=cand.filter(x=>same(a,x.t)===m)}});
   const box=[];cand.forEach(x=>{for(let k=0;k<x.free;k++)box.push(x.t)});
   return box[rnd(box.length)];
 }
@@ -253,10 +338,17 @@ function seatsOf(cfg,hist){
   later.forEach(e=>{const a=byT[e.t];const s=a.indexOf(null);if(s>=0){a[s]=e.p;seat[e.p]=s}});
   return {byT,seat};
 }
-function pickS(cfg,hist,t){
-  const a=seatsOf(cfg,hist).byT[t]||[];
-  const free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
-  return free.length?free[rnd(free.length)]:null;
+/* 席選び：空き席の中から、両隣（席番号が1つ前・1つ後の席）に同じ部署の人がいない席を優先してランダムに選ぶ。
+   そういう席がなければ、隣の同じ部署の人がいちばん少ない席から選ぶ。 */
+function pickS(cfg,hist,t,p){
+  const a=seatsOf(cfg,hist).byT[t]||[],dept=p==null?'':(cfg.depts[p]||'');
+  let free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
+  if(!free.length)return null;
+  if(dept){
+    const same=i=>[i-1,i+1].filter(j=>j>=0&&j<a.length&&a[j]!=null&&cfg.depts[a[j]]===dept).length;
+    const m=Math.min(...free.map(same));free=free.filter(i=>same(i)===m);
+  }
+  return free[rnd(free.length)];
 }
 
 function makeStore(){
@@ -288,7 +380,7 @@ const label=i=>CFG.names.length?CFG.names[i]:(i+1)+'番';
 const seatLab=(t,p)=>SEATS.seat[p]!=null?`${t}-${SEATS.seat[p]+1}`:t;
 /* 座席表に出す短い名前：苗字だけ。苗字が同じ人がいるときは、名前を1文字（それでも同じならもう1文字）足す。
    空白のない長い名前（6文字以上）は先頭4文字。呼び名が決まっている人は NICK の呼び名を出す。 */
-const NICK={"Ramraje Amit":"アミト","CHIU YU CHIH":"キュウ"};
+const NICK={"Ramraje Amit":"アミト","CHIU YU CHIH":"キュウ","西澤 泰夫":"西澤 社長","堀込 吉伸":"堀込 部長","橋本 敦司":"橋本 部長","尾関 拓治":"尾関 部長","稲生 哲治":"稲生 部長"};
 function shortNames(names){
   const sp=names.map(n=>{if(NICK[String(n).trim()])return {f:NICK[String(n).trim()],g:''};const s=String(n).trim().split(/\s+/);
     return s.length>1?{f:s[0],g:s.slice(1).join('')}:{f:[...s[0]].length>5?[...s[0]].slice(0,4).join(''):s[0],g:''}});
@@ -364,7 +456,13 @@ function mapSVG(){
 }
 const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]);
 
+/* 抽選の演出中は、いま引いている人の結果を一覧・座席表・残り人数に出さない（大きく表示されるまで隠す） */
 function render(){
+  const H0=H;
+  if(busy&&hideP!=null&&H['p'+hideP]){H={...H};delete H['p'+hideP]}
+  try{renderView()}finally{H=H0}
+}
+function renderView(){
   SEATS=seatsOf(CFG,H);SHORT=shortNames(CFG.names);
   const rem=remaining(),hl=histList();
   $('sub').textContent=`出席者 ${CFG.n}名 ・ テーブル ${CFG.tables[0]}〜${CFG.tables[CFG.tables.length-1]}（${CFG.tables.length}卓）`;
@@ -392,21 +490,21 @@ function show(who,t,p){
   $('tkLab').textContent=i<0?'テーブル':s!=null?`テーブル ${t} の ${s+1}番の席です！`:`テーブル ${t} です！`;
 }
 
-let busy=false,anim=null;
-const stopAnim=()=>{if(anim){clearInterval(anim);anim=null}busy=false};
+let busy=false,anim=null,hideP=null;
+const stopAnim=()=>{if(anim){clearInterval(anim);anim=null}busy=false;hideP=null};
 function draw(pick){
   if(busy)return;
   const named=CFG.names.length>0;
   if(named&&(pick==null||H['p'+pick]))return;
-  busy=true;render();
+  busy=true;hideP=named?pick:null;render();
   let res=null,fail=false,target=named?pick:null;
   store.tx(cur=>{
     const cfg=norm(cur.cfg),hist=cur.hist||{};
     const p=named?pick:[...Array(cfg.n).keys()].find(i=>!hist['p'+i]);
     if(p==null||hist['p'+p]){target=p;return}       // 既に引いている／全員済み → 書き込まない
     const t=pickT(cfg,hist,p);if(!t)return;
-    const s=pickS(cfg,hist,t);
-    hist['p'+p]=s==null?{t,at:Date.now()}:{t,s,at:Date.now()};cur.hist=hist;target=p;return cur;
+    const s=pickS(cfg,hist,t,p);
+    hist['p'+p]=s==null?{t,at:Date.now()}:{t,s,at:Date.now()};cur.hist=hist;target=p;if(busy)hideP=p;return cur;
   }).then(v=>{const h=target!=null&&(v.hist||{})['p'+target];if(h)res={p:target,t:h.t};else fail='full'})
     .catch(()=>{fail=true});
 
@@ -442,7 +540,7 @@ $('undo').onclick=()=>confirmDlg('最後に引いた1人のくじを取り消し
 $('all').onclick=()=>confirmDlg(`残り ${remaining().length} 名の席を一括で決めます。よろしいですか？`,()=>{stopAnim();
   store.tx(cur=>{const cfg=norm(cur.cfg),h=cur.hist||{};let at=Date.now();
     const rest=[...Array(cfg.n).keys()].filter(p=>!h['p'+p]);for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]]}
-    for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
+    for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t,p);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
     cur.hist=h;return cur}).then(()=>{show('全員決定！','✓');render()})});
 $('reset').onclick=()=>confirmDlg('これまでの抽選結果を消して、最初からやり直します（全端末から消えます）。よろしいですか？',()=>{stopAnim();
   store.tx(cur=>{cur.hist=null;return cur}).then(()=>{show('くじを引いてください','?');render()})});
