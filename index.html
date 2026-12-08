@@ -241,6 +241,16 @@ const NEWBIE=new Set(["藤田 大輝","高橋 祐貴","野瀬 凜太郎","保坂
 /* 座るテーブルが決まっている人（名前：テーブル）。くじを引くと必ずこのテーブルになる。
    まだ引いていない間も、その人の席と「社長・部長」「部署」などの枠はそのテーブルに取っておく */
 const FIXED={"西澤 泰夫":"B"};
+/* 同じ卓に、同じ性別の人がもう1人以上必ずいるようにしたい人 */
+const BUDDY=new Set(["酒井 理沙"]);
+const genderOf=(cfg,i)=>ATTRS[1](cfg,i);
+const needsBuddy=(cfg,i)=>BUDDY.has(String(cfg.names[i]||'').trim());
+/* 全員の行き先（人→テーブル）が、BUDDY の条件を満たしているか */
+function buddyOk(cfg,at){
+  for(const b in at){if(!needsBuddy(cfg,+b))continue;const g=genderOf(cfg,+b);
+    if(!Object.keys(at).some(j=>+j!==+b&&at[j]===at[b]&&genderOf(cfg,+j)===g))return false}
+  return true;
+}
 const fixedOf=(cfg,i)=>{const t=FIXED[String(cfg.names[i]||'').trim()];return t&&cfg.tables.includes(t)?t:null};
 /* まだ引いていない「席が決まっている人」を、先にそのテーブルに座っている扱いにした記録を作る */
 function withFixed(cfg,hist,p){
@@ -284,26 +294,33 @@ function canSeatRest(cfg,free,dcnt,rest,lim){
 function canComplete(cfg,hist,p,t0,A,tries=10){
   const T=cfg.tables,free={},cnt=A.map(()=>({}));
   T.forEach((t,i)=>free[t]=cfg.caps[i]||0);
-  const put=(i,t)=>{free[t]--;A.forEach((a,k)=>{const g=ATTRS[k](cfg,i);if(g){const c=cnt[k][t]=cnt[k][t]||{};c[g]=(c[g]||0)+1}})};
+  const at={};
+  const put=(i,t)=>{at[i]=t;free[t]--;A.forEach((a,k)=>{const g=ATTRS[k](cfg,i);if(g){const c=cnt[k][t]=cnt[k][t]||{};c[g]=(c[g]||0)+1}})};
   Object.entries(hist).forEach(([k,h])=>{if(free[h.t]!=null)put(+k.slice(1),h.t)});
   put(p,t0);
   if(free[t0]<0)return false;
   const fits=(i,t)=>free[t]>0&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]});
   const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
   const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0);
-  const base={free:{...free},cnt:cnt.map(c=>{const o={};Object.keys(c).forEach(t=>o[t]={...c[t]});return o})};
+  const base={at:{...at},free:{...free},cnt:cnt.map(c=>{const o={};Object.keys(c).forEach(t=>o[t]={...c[t]});return o})};
   for(let tr=0;tr<tries;tr++){
-    Object.assign(free,base.free);base.cnt.forEach((c,k)=>{cnt[k]={};Object.keys(c).forEach(t=>cnt[k][t]={...c[t]})});
+    for(const k in at)delete at[k];Object.assign(at,base.at);Object.assign(free,base.free);base.cnt.forEach((c,k)=>{cnt[k]={};Object.keys(c).forEach(t=>cnt[k][t]={...c[t]})});
     const order=rest.map(i=>({i,r:scar(i)+Math.random()*(tr?0.02:0)})).sort((x,y)=>y.r-x.r).map(x=>x.i);
     let okAll=true;
     for(const i of order){
       const c=T.filter(t=>fits(i,t));if(!c.length){okAll=false;break}
       /* 入れたあとに、その人のグループの「残り枠」がいちばん多く残るテーブル（＝余裕のある卓）を選ぶ */
       const room=t=>Math.min(free[t],...A.map((a,k)=>{const g=ATTRS[k](cfg,i);return g?a.lim[g]-((cnt[k][t]||{})[g]||0):1e9}));
-      const m=Math.max(...c.map(room));const best=c.filter(t=>room(t)===m);
+      const m=Math.max(...c.map(room));let best=c.filter(t=>room(t)===m);
+      /* BUDDY：まだ相方のいない BUDDY の卓に、同じ性別の人を優先して入れる／BUDDY 本人は同じ性別の人がいる卓を優先 */
+      const g=genderOf(cfg,i);
+      const lonely=c.filter(t=>Object.keys(at).some(b=>needsBuddy(cfg,+b)&&at[b]===t&&genderOf(cfg,+b)===g&&
+        !Object.keys(at).some(j=>+j!==+b&&at[j]===t&&genderOf(cfg,+j)===g)));
+      if(lonely.length)best=lonely;
+      else if(needsBuddy(cfg,i)){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&genderOf(cfg,+j)===g));if(w.length)best=w}
       put(i,best[Math.floor(Math.random()*best.length)]);
     }
-    if(okAll)return true;
+    if(okAll&&buddyOk(cfg,at))return true;
   }
   return false;
 }
