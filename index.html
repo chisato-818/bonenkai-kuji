@@ -226,14 +226,55 @@ const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.
 
 /* テーブル選び：
    ① 定員に空きがあるテーブルだけが候補（同時に引いても定員オーバーしない）
-   ② その中で「同じ部署の人がいちばん少ないテーブル」に絞る（部署がばらける）
-   ③ 最後は空き席の数に応じたランダム（くじの箱から1枚引くのと同じ） */
+   ② 1卓に入る同じ部署の人数の上限＝部署の人数÷テーブル数（切り上げ）。
+      この人をそのテーブルに入れても、まだ引いていない全員を上限内で座らせられるテーブルだけに絞る
+      （終盤に「空いている卓には同じ部署の人がもういる」状態にならないように、先を見て決める）
+   ③ その中で「同じ部署の人がいちばん少ないテーブル」に絞る（部署がばらける）
+   ④ 最後は空き席の数に応じたランダム（くじの箱から1枚引くのと同じ） */
+function deptLimit(cfg){
+  const T=cfg.tables.length||1,sz={};
+  for(let i=0;i<cfg.n;i++){const d=cfg.depts[i]||'';if(d)sz[d]=(sz[d]||0)+1}
+  const lim={};Object.keys(sz).forEach(d=>lim[d]=Math.ceil(sz[d]/T));
+  return lim;
+}
+/* まだ引いていない人を、テーブルの空き席と部署の上限を守って全員座らせられるか（小さな最大フロー） */
+function canSeatRest(cfg,free,dcnt,rest,lim){
+  const T=cfg.tables.length,ds=Object.keys(rest),D=ds.length,N=D+T+2,S=N-2,K=N-1;
+  const cap=Array.from({length:N},()=>new Array(N).fill(0));
+  let need=0;
+  ds.forEach((d,j)=>{cap[S][j]=rest[d];need+=rest[d];
+    cfg.tables.forEach((t,i)=>{cap[j][D+i]=d?Math.max(0,lim[d]-((dcnt[t]||{})[d]||0)):1e9})});
+  cfg.tables.forEach((t,i)=>cap[D+i][K]=Math.max(0,free[t]||0));
+  let flow=0;
+  for(;;){
+    const prev=new Array(N).fill(-1);prev[S]=S;const q=[S];
+    while(q.length&&prev[K]<0){const u=q.shift();for(let v=0;v<N;v++)if(prev[v]<0&&cap[u][v]>0){prev[v]=u;q.push(v)}}
+    if(prev[K]<0)break;
+    let f=1e9;for(let v=K;v!==S;v=prev[v])f=Math.min(f,cap[prev[v]][v]);
+    for(let v=K;v!==S;v=prev[v]){cap[prev[v]][v]-=f;cap[v][prev[v]]+=f}
+    flow+=f;
+  }
+  return flow>=need;
+}
 function pickT(cfg,hist,p){
-  const cnt={},dc={},dept=cfg.depts[p]||'';
+  const cnt={},dc={},dcnt={},dept=cfg.depts[p]||'';
   Object.entries(hist).forEach(([k,h])=>{cnt[h.t]=(cnt[h.t]||0)+1;
-    if(dept&&cfg.depts[+k.slice(1)]===dept)dc[h.t]=(dc[h.t]||0)+1});
+    const d=cfg.depts[+k.slice(1)]||'';if(d){(dcnt[h.t]=dcnt[h.t]||{})[d]=((dcnt[h.t]||{})[d]||0)+1}
+    if(dept&&d===dept)dc[h.t]=(dc[h.t]||0)+1});
   let cand=cfg.tables.map((t,i)=>({t,free:(cfg.caps[i]||0)-(cnt[t]||0),d:dc[t]||0})).filter(x=>x.free>0);
   if(!cand.length)return null;
+  /* ② 先を見て、全員を上限内で座らせられるテーブルだけ残す（どれもだめなら②は使わない） */
+  const lim=deptLimit(cfg),rest={};
+  for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i])continue;const d=cfg.depts[i]||'';rest[d]=(rest[d]||0)+1}
+  const free={};cand.forEach(x=>free[x.t]=x.free);
+  const ok=cand.filter(x=>{
+    if(dept&&x.d>=lim[dept])return false;
+    const f2={...free,[x.t]:x.free-1},d2={};
+    Object.keys(dcnt).forEach(t=>d2[t]={...dcnt[t]});
+    if(dept){(d2[x.t]=d2[x.t]||{})[dept]=(d2[x.t][dept]||0)+1}
+    return canSeatRest(cfg,f2,d2,rest,lim);
+  });
+  if(ok.length)cand=ok;
   if(dept){const m=Math.min(...cand.map(x=>x.d));cand=cand.filter(x=>x.d===m)}
   const box=[];cand.forEach(x=>{for(let k=0;k<x.free;k++)box.push(x.t)});
   return box[rnd(box.length)];
@@ -253,10 +294,17 @@ function seatsOf(cfg,hist){
   later.forEach(e=>{const a=byT[e.t];const s=a.indexOf(null);if(s>=0){a[s]=e.p;seat[e.p]=s}});
   return {byT,seat};
 }
-function pickS(cfg,hist,t){
-  const a=seatsOf(cfg,hist).byT[t]||[];
-  const free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
-  return free.length?free[rnd(free.length)]:null;
+/* 席選び：空き席の中から、両隣（席番号が1つ前・1つ後の席）に同じ部署の人がいない席を優先してランダムに選ぶ。
+   そういう席がなければ、隣の同じ部署の人がいちばん少ない席から選ぶ。 */
+function pickS(cfg,hist,t,p){
+  const a=seatsOf(cfg,hist).byT[t]||[],dept=p==null?'':(cfg.depts[p]||'');
+  let free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
+  if(!free.length)return null;
+  if(dept){
+    const same=i=>[i-1,i+1].filter(j=>j>=0&&j<a.length&&a[j]!=null&&cfg.depts[a[j]]===dept).length;
+    const m=Math.min(...free.map(same));free=free.filter(i=>same(i)===m);
+  }
+  return free[rnd(free.length)];
 }
 
 function makeStore(){
@@ -405,7 +453,7 @@ function draw(pick){
     const p=named?pick:[...Array(cfg.n).keys()].find(i=>!hist['p'+i]);
     if(p==null||hist['p'+p]){target=p;return}       // 既に引いている／全員済み → 書き込まない
     const t=pickT(cfg,hist,p);if(!t)return;
-    const s=pickS(cfg,hist,t);
+    const s=pickS(cfg,hist,t,p);
     hist['p'+p]=s==null?{t,at:Date.now()}:{t,s,at:Date.now()};cur.hist=hist;target=p;return cur;
   }).then(v=>{const h=target!=null&&(v.hist||{})['p'+target];if(h)res={p:target,t:h.t};else fail='full'})
     .catch(()=>{fail=true});
@@ -442,7 +490,7 @@ $('undo').onclick=()=>confirmDlg('最後に引いた1人のくじを取り消し
 $('all').onclick=()=>confirmDlg(`残り ${remaining().length} 名の席を一括で決めます。よろしいですか？`,()=>{stopAnim();
   store.tx(cur=>{const cfg=norm(cur.cfg),h=cur.hist||{};let at=Date.now();
     const rest=[...Array(cfg.n).keys()].filter(p=>!h['p'+p]);for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]]}
-    for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
+    for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t,p);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
     cur.hist=h;return cur}).then(()=>{show('全員決定！','✓');render()})});
 $('reset').onclick=()=>confirmDlg('これまでの抽選結果を消して、最初からやり直します（全端末から消えます）。よろしいですか？',()=>{stopAnim();
   store.tx(cur=>{cur.hist=null;return cur}).then(()=>{show('くじを引いてください','?');render()})});
