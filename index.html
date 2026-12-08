@@ -48,7 +48,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:15p
 select,input,textarea{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:2px solid var(--line);padding:8px 12px;background:var(--card);color:var(--ink)}
 .stage select{border-color:#fff}
 .hint{font-weight:800;font-size:15px;margin-bottom:6px}
-.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;max-height:min(46vh,360px);overflow-y:auto;padding:2px 4px 2px 2px;scrollbar-color:#e8b931 transparent}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;max-height:min(46vh,360px);overflow-y:auto;padding:2px 4px 2px 2px;scrollbar-color:#e8b931 transparent}
 .nm{background:#fff;color:#13201a;border:0;border-radius:10px;padding:6px 8px;font-size:15px;min-height:44px;line-height:1.25;text-align:center;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 .nm:hover:not(:disabled){background:#fff6d6}
 .nm:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
@@ -62,15 +62,32 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .stage .row button{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
 h2{font-size:26px;margin:0 0 14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
-.tb{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.tb .hd{display:flex;align-items:baseline;justify-content:space-between;padding:10px 14px;background:var(--tc);color:#fff}
-.tb .hd .big{font-size:30px;line-height:1}
-.tb .hd span{font-weight:800;white-space:nowrap}
-.bar{height:6px;background:var(--line)}.bar i{display:block;height:100%;background:var(--tc)}
-.tb ol{margin:0;padding:10px 14px 14px 2.2em;min-height:60px;columns:2;column-gap:18px;font-size:15px}
-.tb li{break-inside:avoid}.tb li.new{font-weight:800;color:var(--tc)}
-.empty{color:var(--mut);list-style:none;margin-left:-1.2em}
+/* 座席表（会議室の配置図） */
+.mapwrap{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;overflow-x:auto}
+.mapwrap svg{display:block;width:100%;min-width:980px;height:auto}
+.rm{fill:none;stroke:var(--mut);stroke-width:3}.rmf{fill:light-dark(#eef3ef,#1a3125);stroke:var(--mut);stroke-width:2}
+.rmt{fill:var(--mut);font-size:24px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.tbl{stroke-width:4}.tbt{font-family:"Mochiy Pop One",sans-serif;font-size:76px;text-anchor:middle;dominant-baseline:central}
+.tbc{font-size:22px;font-weight:800;text-anchor:middle;fill:var(--mut)}
+.seat rect{stroke-width:2}.seat.e rect{fill:var(--card);stroke:var(--mut);stroke-dasharray:6 5}
+.seat.e .sn{fill:var(--mut);font-size:30px;font-weight:800;text-anchor:middle;dominant-baseline:central;opacity:.7}
+.seat.f text{fill:#fff;font-weight:800;text-anchor:middle;dominant-baseline:central}
+.seat.f .sn{font-size:15px;text-anchor:start;dominant-baseline:hanging;opacity:.9}
+.seat.nw rect{stroke:var(--gold);stroke-width:7;animation:glow 1.1s ease-in-out infinite alternate}
+@keyframes glow{to{stroke-width:2}}
+.bhd{display:none}
+/* 会場スクリーン用（?board） */
+body.board header,body.board .stage,body.board #setSec,body.board #mapH,body.board #mapNote{display:none}
+body.board{background:var(--red);overflow:hidden}
+body.board #mapSec{padding:10px 14px}
+body.board .bhd{display:flex;justify-content:space-between;align-items:baseline;color:#fff;margin:0 4px 8px}
+body.board .bhd h2{margin:0;font-size:clamp(26px,3.2vw,56px)}
+body.board .bhd span{font-weight:800;font-size:clamp(16px,1.6vw,26px);color:var(--gold)}
+body.board .wrap{max-width:none}
+body.board .mapwrap{overflow:hidden;padding:6px}
+body.board .mapwrap svg{min-width:0;height:calc(100vh - 128px)}
+body.board .conn{left:auto;bottom:auto;right:16px;top:16px}body.board .bhd span{margin-right:250px}
+@media(prefers-reduced-motion:reduce){.seat.nw rect{animation:none}}
 details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px}
 summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
 .sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;padding:8px 0 16px}
@@ -83,13 +100,13 @@ summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:
 .danger{background:var(--xred);color:#fff;border-color:var(--xred)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#13201a;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
-@media(max-width:600px){.st{grid-template-columns:minmax(0,1fr)}.tb ol{columns:1}}
+@media(max-width:600px){.st{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.ticket.pop{animation:none}.flake{display:none}}
 .conn{position:fixed;left:12px;bottom:12px;z-index:8;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .conn i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#888;vertical-align:middle}
 .conn.on i{background:#2fae62}.conn.off i{background:var(--xred)}.conn.local i{background:var(--gold)}
 .names .dh{grid-column:1/-1;color:var(--gold);font-weight:800;font-size:13px;letter-spacing:.08em;margin:8px 0 0;border-bottom:1px solid rgba(232,185,49,.45);padding-bottom:2px}.names .dh:first-child{margin-top:0}
-.tb ol{columns:1!important}.tb li small{float:right;color:var(--mut);font-size:12px;margin-left:8px;line-height:1.9}
+.nm b{width:auto;min-width:22px;padding:0 6px;border-radius:999px}
 </style>
 </head>
 <body>
@@ -136,12 +153,14 @@ summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:
   </div>
 </div></section>
 
-<section class="band"><div class="wrap">
-  <h2>テーブル別の結果</h2>
-  <div class="grid" id="tables"></div>
+<section class="band" id="mapSec"><div class="wrap">
+  <div class="bhd"><h2>忘年会 座席表</h2><span id="bCnt"></span></div>
+  <h2 id="mapH">座席表（VORT 2階会議室）</h2>
+  <p class="note" id="mapNote">点線の席の数字は席番号です。くじで決まると、その席に名前が入ります。会場スクリーンには、このページのURLの末尾に <code>?board</code> を付けて開くと座席表だけを大きく表示します。</p>
+  <div class="mapwrap" id="map"></div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap">
+<section class="band" style="padding-top:0" id="setSec"><div class="wrap">
   <details id="set"><summary>設定（人数・テーブル・名前）</summary>
     <div class="sg">
       <div>
@@ -220,6 +239,26 @@ function pickT(cfg,hist,p){
   return box[rnd(box.length)];
 }
 
+/* 席（椅子）の割り当て：
+   各テーブルの席番号は 1〜定員。くじでテーブルが決まったら、そのテーブルの空き席からランダムに1つ選ぶ。
+   席番号のない古い記録は、引いた順に空いている若い番号の席に入れて表示する。 */
+const MAXSEAT=11;
+function seatsOf(cfg,hist){
+  const byT={},seat={};
+  cfg.tables.forEach((t,i)=>byT[t]=Array(Math.min(cfg.caps[i]||0,MAXSEAT)).fill(null));
+  const es=Object.entries(hist).map(([k,h])=>({p:+k.slice(1),t:h.t,s:h.s,at:h.at})).sort((a,b)=>a.at-b.at);
+  const later=[];
+  es.forEach(e=>{const a=byT[e.t];if(!a)return;
+    if(Number.isInteger(e.s)&&e.s>=0&&e.s<a.length&&a[e.s]==null){a[e.s]=e.p;seat[e.p]=e.s}else later.push(e)});
+  later.forEach(e=>{const a=byT[e.t];const s=a.indexOf(null);if(s>=0){a[s]=e.p;seat[e.p]=s}});
+  return {byT,seat};
+}
+function pickS(cfg,hist,t){
+  const a=seatsOf(cfg,hist).byT[t]||[];
+  const free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
+  return free.length?free[rnd(free.length)]:null;
+}
+
 function makeStore(){
   if(FIREBASE_CONFIG&&window.firebase){
     firebase.initializeApp(FIREBASE_CONFIG);
@@ -244,12 +283,89 @@ function makeStore(){
 }
 const store=makeStore();
 
-let CFG=DEF,H={};
+let CFG=DEF,H={},SEATS={byT:{},seat:{}};
 const label=i=>CFG.names.length?CFG.names[i]:(i+1)+'番';
+const seatLab=(t,p)=>SEATS.seat[p]!=null?`${t}-${SEATS.seat[p]+1}`:t;
+/* 座席表に出す短い名前：苗字だけ。苗字が同じ人がいるときは、名前を1文字（それでも同じならもう1文字）足す。
+   空白のない長い名前（6文字以上）は先頭4文字。呼び名が決まっている人は NICK の呼び名を出す。 */
+const NICK={"Ramraje Amit":"アミト","CHIU YU CHIH":"キュウ"};
+function shortNames(names){
+  const sp=names.map(n=>{if(NICK[String(n).trim()])return {f:NICK[String(n).trim()],g:''};const s=String(n).trim().split(/\s+/);
+    return s.length>1?{f:s[0],g:s.slice(1).join('')}:{f:[...s[0]].length>5?[...s[0]].slice(0,4).join(''):s[0],g:''}});
+  const out=sp.map(x=>x.f);
+  for(let k=1;k<=4;k++){
+    const cnt={};out.forEach(v=>cnt[v]=(cnt[v]||0)+1);
+    let dup=false;
+    out.forEach((v,i)=>{if(cnt[v]>1&&sp[i].g){out[i]=sp[i].f+' '+[...sp[i].g].slice(0,k).join('');dup=true}});
+    if(!dup)break;
+  }
+  return out;
+}
+let SHORT=[];
+const shortLab=i=>CFG.names.length?(SHORT[i]||CFG.names[i]):(i+1)+'番';
 const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at})).sort((a,b)=>a.at-b.at);
+
+/* ---- 配置図（SVG）----
+   上（テレビ側）が前。前側の長い辺には椅子を置かず、左右の短い辺と下の長い辺だけに置く。
+   1卓＝左端 最大3席・下の長い辺 最大5席・右端 最大3席（最大11席）。
+   端の席数：定員10〜11→左右3席ずつ、8〜9→2席ずつ、3〜7→1席ずつ。残りを下の辺に置く。
+   席番号はU字の順（左端 上→下、下の辺 左→右、右端 下→上）。 */
+const G={SW:92,SH:84,SG:4,EH:66,TW:276,TH:206,EG:8,BW:476,BH:298,GX:40,GY:40,X0:24,Y0:110};  /* 下の辺の席はテーブルより左右にはみ出してよい */
+function seatGeom(c){
+  c=Math.min(c,MAXSEAT);
+  const e=c>=10?3:c>=8?2:c>=3?1:0,bot=c-2*e,tx=G.SW+G.EG;
+  const side=(n,x)=>{const h=n*G.EH+(n-1)*G.SG,y0=(G.TH-h)/2;return [...Array(n).keys()].map(k=>({x,y:y0+k*(G.EH+G.SG),w:G.SW,h:G.EH}))};
+  const w=bot*G.SW+(bot-1)*G.SG,x0=tx+(G.TW-w)/2;
+  return [...side(e,0),
+    ...[...Array(bot).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y:G.TH+G.EG,w:G.SW,h:G.SH})),
+    ...side(e,tx+G.TW+G.EG).reverse()];
+}
+/* 名前を席の枠に収める：1〜3行のうち、いちばん大きな文字で入る分け方を選ぶ（途中で切るのは避ける） */
+const ew=s=>[...s].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.58),0);
+function fitName(name,w,h){
+  const s=String(name).trim(),ch=[...s.replace(/\s+/g,'')],cands=[];
+  const parts=s.split(/\s+/);
+  if(parts.length>1)cands.push({l:[parts[0],parts.slice(1).join(' ')],b:0});
+  cands.push({l:[s.replace(/\s+/g,'')],b:0});
+  for(const n of [2,3]){const k=Math.ceil(ch.length/n);if(ch.length>n)cands.push({l:[...Array(n).keys()].map(i=>ch.slice(i*k,(i+1)*k).join('')).filter(Boolean),b:0,mid:1})}
+  let best=null;
+  for(const c of cands){const fs=Math.min(40,w/Math.max(...c.l.map(ew)),h/(c.l.length*1.12));const sc=c.mid?fs*.6:fs;  /* 名前の途中で切る分け方は、よほど大きくなる時だけ */if(!best||sc>best.sc)best={...c,fs,sc}}
+  return best;
+}
+function mapSVG(){
+  const n=CFG.tables.length,rows=Math.max(1,Math.ceil(n/3));
+  const W=G.X0*2+3*G.BW+2*G.GX,H=G.Y0+rows*(G.BH+G.GY)-G.GY+24;
+  const last=histList().pop();
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="座席表">`;
+  /* 前（テレビ）だけを描く */
+  o+=`<rect class="rmf" x="${W*.3}" y="24" width="${W*.4}" height="44" rx="6"/><text class="rmt" x="${W/2}" y="46">テレビ</text>`;
+  /* テーブルと席 */
+  CFG.tables.forEach((t,i)=>{
+    const bx=G.X0+(i%3)*(G.BW+G.GX),by=G.Y0+Math.floor(i/3)*(G.BH+G.GY),c=col(i);
+    const a=SEATS.byT[t]||[],filled=a.filter(v=>v!=null).length;
+    o+=`<g transform="translate(${bx} ${by})">`;
+    o+=`<rect class="tbl" x="${G.SW+G.EG}" y="0" width="${G.TW}" height="${G.TH}" rx="10" fill="${c}" fill-opacity=".1" stroke="${c}"/>`;
+    o+=`<text class="tbt" x="${G.SW+G.EG+G.TW/2}" y="${G.TH/2-12}" fill="${c}">${esc(t)}</text>`;
+    o+=`<text class="tbc" x="${G.SW+G.EG+G.TW/2}" y="${G.TH-24}">${filled} / ${a.length}名</text>`;
+    seatGeom(a.length).forEach((g,s)=>{
+      const p=a[s];
+      if(p==null){o+=`<g class="seat e" transform="translate(${g.x} ${g.y})"><rect width="${g.w}" height="${g.h}" rx="10"/><text class="sn" x="${g.w/2}" y="${g.h/2}">${s+1}</text></g>`;return}
+      /* 左上に席番号、その下に短い名前（苗字）を枠いっぱいに */
+      const f=fitName(shortLab(p),g.w-12,g.h-24),lh=f.fs*1.12,y0=12+(g.h-12)/2-(f.l.length-1)*lh/2;
+      const nw=last&&last.p===p?' nw':'';
+      o+=`<g class="seat f${nw}" transform="translate(${g.x} ${g.y})"><title>${esc(label(p))}（${esc(t)}-${s+1}）</title><rect width="${g.w}" height="${g.h}" rx="10" fill="${c}" stroke="${c}"/>`;
+      o+=`<text class="sn" x="7" y="5">${s+1}</text>`;
+      o+=f.l.map((l,k)=>`<text x="${g.w/2}" y="${(y0+k*lh).toFixed(1)}" style="font-size:${f.fs.toFixed(1)}px">${esc(l)}</text>`).join('');
+      o+=`</g>`;
+    });
+    o+=`</g>`;
+  });
+  return o+`</svg>`;
+}
 const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]);
 
 function render(){
+  SEATS=seatsOf(CFG,H);SHORT=shortNames(CFG.names);
   const rem=remaining(),hl=histList();
   $('sub').textContent=`出席者 ${CFG.n}名 ・ テーブル ${CFG.tables[0]}〜${CFG.tables[CFG.tables.length-1]}（${CFG.tables.length}卓）`;
   $('left').textContent=rem.length;$('tot').textContent=CFG.n;
@@ -259,24 +375,21 @@ function render(){
     $('names').innerHTML=CFG.names.map((n,i)=>{const h=H['p'+i];const ti=h?CFG.tables.indexOf(h.t):-1;
       const dh=(CFG.depts[i]||'')!==(i?CFG.depts[i-1]||'':'')||(!i&&CFG.depts[0])?`<div class="dh">${esc(CFG.depts[i]||'')}</div>`:'';
       return dh+(!h?`<button class="nm" data-p="${i}" ${busy?'disabled':''}>${esc(n)}</button>`
-        :`<button class="nm" disabled style="--tc:${col(ti)}" aria-label="${esc(n)}（${esc(h.t)}）">${esc(n)}<b>${esc(h.t)}</b></button>`)}).join('');
+        :`<button class="nm" disabled style="--tc:${col(ti)}" aria-label="${esc(n)}（${esc(seatLab(h.t,i))}）">${esc(n)}<b>${esc(seatLab(h.t,i))}</b></button>`)}).join('');
     $('nextNo').textContent='';
   }else{
     $('nextNo').textContent=rem.length?`次は ${rem[0]+1}番 の方です`:'全員の席が決まりました';
   }
   $('draw').hidden=named;$('draw').disabled=!rem.length||busy;$('all').disabled=!rem.length;$('undo').disabled=!hl.length;
-  const last=hl[hl.length-1];
-  $('tables').innerHTML=CFG.tables.map((t,i)=>{
-    const m=hl.filter(h=>h.t===t);const cap=CFG.caps[i]||0;
-    return `<div class="tb" style="--tc:${col(i)}"><div class="hd"><span class="big">${esc(t)}</span><span>${m.length} / ${cap}名</span></div>
-    <div class="bar"><i style="width:${cap?m.length/cap*100:0}%"></i></div>
-    <ol>${m.length?m.map(h=>`<li class="${h===last?'new':''}">${esc(label(h.p))}${CFG.depts[h.p]?`<small>${esc(CFG.depts[h.p])}</small>`:''}</li>`).join(''):'<li class="empty">まだいません</li>'}</ol></div>`}).join('');
+  $('map').innerHTML=mapSVG();
+  $('bCnt').textContent=`決定 ${hl.length} / ${CFG.n}名`;
 }
 
-function show(who,t){
-  const i=CFG.tables.indexOf(t);
+function show(who,t,p){
+  const i=CFG.tables.indexOf(t),s=p!=null?SEATS.seat[p]:null;
   $('tk').style.setProperty('--tc',i<0?'var(--gold)':col(i));
-  $('tkWho').textContent=who;$('tkBig').textContent=t;$('tkLab').textContent=i<0?'テーブル':`テーブル ${t} です！`;
+  $('tkWho').textContent=who;$('tkBig').textContent=s!=null?`${t}-${s+1}`:t;
+  $('tkLab').textContent=i<0?'テーブル':s!=null?`テーブル ${t} の ${s+1}番の席です！`:`テーブル ${t} です！`;
 }
 
 let busy=false,anim=null;
@@ -292,7 +405,8 @@ function draw(pick){
     const p=named?pick:[...Array(cfg.n).keys()].find(i=>!hist['p'+i]);
     if(p==null||hist['p'+p]){target=p;return}       // 既に引いている／全員済み → 書き込まない
     const t=pickT(cfg,hist,p);if(!t)return;
-    hist['p'+p]={t,at:Date.now()};cur.hist=hist;target=p;return cur;
+    const s=pickS(cfg,hist,t);
+    hist['p'+p]=s==null?{t,at:Date.now()}:{t,s,at:Date.now()};cur.hist=hist;target=p;return cur;
   }).then(v=>{const h=target!=null&&(v.hist||{})['p'+target];if(h)res={p:target,t:h.t};else fail='full'})
     .catch(()=>{fail=true});
 
@@ -301,7 +415,7 @@ function draw(pick){
   const fin=()=>{
     stopAnim();
     if(!res){show(fail==='full'?'くじが残っていません':'通信できませんでした。もう一度押してください','?');render();return}
-    show(label(res.p)+' さん',res.t);const k=$('tk');k.classList.remove('pop');void k.offsetWidth;k.classList.add('pop');render();
+    render();show(label(res.p)+' さん',res.t,res.p);const k=$('tk');k.classList.remove('pop');void k.offsetWidth;k.classList.add('pop');render();
   };
   let n=0;const started=Date.now();
   anim=setInterval(()=>{
@@ -328,13 +442,14 @@ $('undo').onclick=()=>confirmDlg('最後に引いた1人のくじを取り消し
 $('all').onclick=()=>confirmDlg(`残り ${remaining().length} 名の席を一括で決めます。よろしいですか？`,()=>{stopAnim();
   store.tx(cur=>{const cfg=norm(cur.cfg),h=cur.hist||{};let at=Date.now();
     const rest=[...Array(cfg.n).keys()].filter(p=>!h['p'+p]);for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]]}
-    for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;h['p'+p]={t,at:at++}}
+    for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
     cur.hist=h;return cur}).then(()=>{show('全員決定！','✓');render()})});
 $('reset').onclick=()=>confirmDlg('これまでの抽選結果を消して、最初からやり直します（全端末から消えます）。よろしいですか？',()=>{stopAnim();
   store.tx(cur=>{cur.hist=null;return cur}).then(()=>{show('くじを引いてください','?');render()})});
 $('copy').onclick=async()=>{
   const hl=histList();
-  const txt=CFG.tables.map((t,i)=>{const m=hl.filter(h=>h.t===t).map(h=>label(h.p));return `【${t}テーブル】${m.length}/${CFG.caps[i]}名\n${m.join('、')||'（なし）'}`}).join('\n\n');
+  const txt=CFG.tables.map((t,i)=>{const a=SEATS.byT[t]||[];const m=a.map((p,s)=>p==null?null:`${t}-${s+1} ${label(p)}`).filter(Boolean);
+    return `【${t}テーブル】${m.length}/${CFG.caps[i]}名\n${m.join('\n')||'（なし）'}`}).join('\n\n');
   try{await navigator.clipboard.writeText(txt);toast('結果をコピーしました')}catch(e){toast('コピーできませんでした')}
 };
 
@@ -363,6 +478,7 @@ $('apply').onclick=()=>{
   if(!r.n)return $('sErr').textContent='出席者数を入力してください。';
   if(!r.tables.length)return $('sErr').textContent='テーブル名を入力してください。';
   if(new Set(r.tables).size!==r.tables.length)return $('sErr').textContent='テーブル名が重複しています。';
+  if(caps.some(c=>c>MAXSEAT))return $('sErr').textContent=`1卓の定員は${MAXSEAT}名までです（座席表の椅子の数の都合）。テーブルを増やしてください。`;
   if(sum!==r.n)return $('sErr').textContent=`定員の合計（${sum}名）が出席者数（${r.n}名）と合っていません。`;
   const go=()=>{stopAnim();store.set({cfg:{n:r.n,tables:r.tables,caps,names:r.names,depts:r.depts},hist:null}).then(()=>{
     $('sErr').textContent='';$('set').open=false;show('くじを引いてください','?');render();toast('新しい設定で準備できました（全端末に反映）')})};
@@ -379,12 +495,13 @@ let first=true;
 store.subscribe(v=>{
   CFG=norm(v.cfg);H=v.hist||{};
   render();
-  if(first){first=false;fillSet();const hl=histList(),last=hl[hl.length-1];if(last)show(label(last.p)+' さん',last.t)}
+  if(first){first=false;fillSet();const hl=histList(),last=hl[hl.length-1];if(last)show(label(last.p)+' さん',last.t,last.p)}
 });
 
 /* 同時接続（無料枠100）の節約：画面を閉じる・3分操作なしで切断、触れば即再接続 */
 let idle,off=false;
-const KEEP=new URLSearchParams(location.search).has('board'); // 会場モニター用：?board を付けると常時接続
+const KEEP=new URLSearchParams(location.search).has('board'); // 会場モニター用：?board を付けると座席表だけを大きく表示し、常時接続
+if(KEEP)document.body.classList.add('board');
 const wake=()=>{if(off){store.online();off=false}clearTimeout(idle);if(!KEEP)idle=setTimeout(()=>{if(!busy){store.offline();off=true}},3*60*1000)};
 ['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,wake,{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!KEEP){clearTimeout(idle);store.offline();off=true}else wake()});
