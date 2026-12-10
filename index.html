@@ -334,6 +334,7 @@ const ATTRS=[
   (cfg,i)=>cfg.names.length?(FEMALE.has(String(cfg.names[i]||'').trim())?'女性':'男性'):'', // 男女
   (cfg,i)=>BOSS.has(String(cfg.names[i]||'').trim())?'役職者':'',                        // 社長・部長（1卓に1名まで）
   (cfg,i)=>NEWBIE.has(String(cfg.names[i]||'').trim())?'入社浅い':''                     // 入社して日が浅い人（1卓に2名まで）
+  ,(cfg,i)=>SEATGROUP[cfg.depts[i]||'']||''                                              // 営業系3部署（合わせて均等に）
 ];
 function attrLimit(cfg,key){
   const T=cfg.tables.length||1,sz={};
@@ -362,7 +363,7 @@ function canSeatRest(cfg,free,dcnt,rest,lim){
 }
 /* 部署と男女の上限を「同時に」守って、まだ引いていない全員を座らせられるかを試す。
    人数の少ないグループの人から順に、上限内で空き席のいちばん多いテーブルへ入れてみる（並び順を変えて数回）。 */
-function canComplete(cfg,hist,p,t0,A,tries=10,seat=true){
+function canComplete(cfg,hist,p,t0,A,tries=10,seat=false,out=null){
   const T=cfg.tables,free={},cnt=A.map(()=>({}));
   T.forEach((t,i)=>free[t]=cfg.caps[i]||0);
   const at={};
@@ -381,7 +382,11 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=true){
   }
   const fits=(i,t)=>free[t]>0&&xok(cfg,i,t)&&!Object.keys(at).some(j=>at[j]===t&&apart(cfg,i,+j))&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]})&&seatCan(i,t);
   const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
-  const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0);
+  /* 終盤（残り25人以下）は、席の隣同士まで含めて先読みする */
+  if(rest.length<=25)seat=true;
+  /* 条件の多い人（離したい組がある人・B卓に関わる人）から先に入れてみる */
+  const xcnt=i=>{const k=xk(cfg,i);return XP.filter(([x,y])=>x===k||y===k).length};
+  const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0)+xcnt(i)*0.5+(inA(cfg,i)?1:0)+(inB(cfg,i)?0.3:0);
   const base={at:{...at},free:{...free},cnt:cnt.map(c=>{const o={};Object.keys(c).forEach(t=>o[t]={...c[t]});return o})};
   for(let tr=0;tr<tries;tr++){
     for(const k in at)delete at[k];Object.assign(at,base.at);Object.assign(free,base.free);base.cnt.forEach((c,k)=>{cnt[k]={};Object.keys(c).forEach(t=>cnt[k][t]={...c[t]})});
@@ -401,7 +406,7 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=true){
       else if(needsBuddy(cfg,i)){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&genderOf(cfg,+j)===g));if(w.length)best=w}
       put(i,best[Math.floor(Math.random()*best.length)]);
     }
-    if(okAll&&buddyOk(cfg,at)&&xdone(cfg,at)&&(!seat||seatsAllOk(cfg,hist,at)))return true;
+    if(okAll&&buddyOk(cfg,at)&&xdone(cfg,at)&&(!seat||seatsAllOk(cfg,hist,at))){if(out)Object.assign(out,at);return true}
   }
   return false;
 }
@@ -440,6 +445,10 @@ function pickT0(cfg,hist,p){
   /* それでも見つからないときは、席（隣同士）のチェックだけ外して探す（ほかの条件は守る） */
   if(!ok2.length)ok2=cand.filter(x=>A.every(a=>!a.me||same(a,x.t)<a.lim[a.me])&&canComplete(cfg,hist,p,x.t,A,300,false));
   if(ok2.length)cand=ok2;
+  /* 席：隣に同じ部署（営業系はひとくくり）の人がいない空き席がある卓を優先 */
+  {const byT=seatsOf(cfg,Object.fromEntries(Object.entries(hist).filter(([k,h])=>!h.reserved))).byT,g=sgOf(cfg,p);
+   const hasSeat=t=>{const a=byT[t]||[];return a.some((v,i)=>v==null&&![i-1,i+1].some(j=>j>=0&&j<a.length&&a[j]!=null&&sgOf(cfg,a[j])===g))};
+   const c2=cand.filter(x=>hasSeat(x.t));if(c2.length)cand=c2;}
   /* ③ 部署 → 男女 → 社長部長 → 入社浅い の順に、同じグループの人が少ないテーブルに絞る */
   A.forEach(a=>{if(a.me){const m=Math.min(...cand.map(x=>same(a,x.t)));cand=cand.filter(x=>same(a,x.t)===m)}});
   const box=[];cand.forEach(x=>{for(let k=0;k<x.free;k++)box.push(x.t)});
@@ -464,8 +473,11 @@ function seatsOf(cfg,hist){
    そういう席がなければ、隣の同じ部署の人がいちばん少ない席から選ぶ。 */
 /* 席の割り当てで「同じ部署が隣（席番号が1つ違い）にならない」ように最後まで座れるかを確かめる。
    arr：そのテーブルの席（人の番号 or null）、extra：これから座る人 */
+/* 席の隣同士を考えるときのグループ。営業系の3部署はひとくくりにする（卓の人数の上限は部署ごとのまま） */
+const SEATGROUP={"システム企画営業部":"営業系","マーケティング部":"営業系","戦略営業部":"営業系"};
+const sgOf=(cfg,i)=>{const d=cfg.depts[i]||'';return SEATGROUP[d]||d};
 function seatFit(cfg,arr,extra){
-  const d=i=>cfg.depts[i]||'';
+  const d=i=>sgOf(cfg,i);
   const okAt=(a,s,i)=>!d(i)||[s-1,s+1].every(j=>j<0||j>=a.length||a[j]==null||d(a[j])!==d(i));
   const freeN=arr.filter(v=>v==null).length;if(extra.length>freeN)return false;
   const cnt={};arr.concat(extra).forEach(i=>{if(i!=null&&d(i))cnt[d(i)]=(cnt[d(i)]||0)+1});
@@ -484,23 +496,41 @@ function seatsAllOk(cfg,hist,at){
   Object.keys(at).forEach(i=>{const b=byT[at[i]];if(b&&!b.arr.includes(+i))b.extra.push(+i)});
   return cfg.tables.every(t=>seatFit(cfg,byT[t].arr,byT[t].extra));
 }
-/* 席選び：空き席のうち、両隣に同じ部署の人がいない席で、しかも「残りの全員が最後まで隣同士にならずに座れる」席からランダムに選ぶ。
-   そういう席が見つからないときは、隣の同じ部署の人がいちばん少ない席から選ぶ。 */
+/* 席選び（同じ部署・営業系どうしが隣にならないように）：
+   ・営業系の人は 1つおきの席（席番号1,3,5…）に座る → 営業系どうしは隣にならない
+   ・それ以外の人は、その間の席（2,4,6…）から先に埋める → この席どうしも隣にならない
+   ・間の席が埋まったあとに来た人は、1つおきの席のうち、両隣に同じ部署の人がいない席に座る
+   1卓の営業系は4名まで（卓の人数の上限で決まる）なので、この並べ方で席が足りなくなることはない */
 function pickS(cfg,hist,t,p){
-  const a=seatsOf(cfg,hist).byT[t]||[],dept=p==null?'':(cfg.depts[p]||'');
-  let free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
+  const a=seatsOf(cfg,hist).byT[t]||[],grp=p==null?'':sgOf(cfg,p);
+  const free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
   if(!free.length)return null;
-  const same=i=>dept?[i-1,i+1].filter(j=>j>=0&&j<a.length&&a[j]!=null&&cfg.depts[a[j]]===dept).length:0;
-  const m=Math.min(...free.map(same));free=free.filter(i=>same(i)===m);
-  if(p!=null&&m===0){
+  const same=i=>grp?[i-1,i+1].filter(j=>j>=0&&j<a.length&&a[j]!=null&&sgOf(cfg,a[j])===grp).length:0;
+  const sales=p!=null&&!!SEATGROUP[cfg.depts[p]||''];
+  const ev=free.filter(i=>i%2===0),od=free.filter(i=>i%2===1);
+  const pick=list=>{const ok=list.filter(i=>same(i)===0);return ok.length?ok[rnd(ok.length)]:null};
+  /* 先読み：この人をこの卓に座らせたあと、残りの人がどの卓に行くかを何通りか試し、
+     この卓に来そうな人たちが「隣同士にならずに座れる」場合がいちばん多い席を選ぶ（同点なら上の並べ方を優先） */
+  const ok0=free.filter(i=>same(i)===0);
+  if(p!=null&&ok0.length>1){
     const A=ATTRS.map(key=>({lim:attrLimit(cfg,key)}));
-    const sh=free.slice();for(let i=sh.length-1;i>0;i--){const j=rnd(i+1);[sh[i],sh[j]]=[sh[j],sh[i]]}
-    for(const s of sh){
-      const h2={...hist,['p'+p]:{t,s,at:0}};
-      if(canComplete(cfg,withFixed(cfg,h2,-1),null,null,A,10))return s;
+    const h2=withFixed(cfg,{...hist,['p'+p]:{t,at:0}},-1);
+    const seatedArr=a.slice();
+    const samples=[];
+    for(let k=0;k<20&&samples.length<12;k++){const o={};if(canComplete(cfg,h2,null,null,A,3,false,o))samples.push(Object.keys(o).filter(i=>o[i]===t&&+i!==p&&!seatedArr.includes(+i)).map(Number))}
+    if(samples.length){
+      const pref=i=>sales?(i%2===0?1:0):(i%2===1?2:(i%2===0?1:0));
+      let best=-1,bs=[];
+      ok0.forEach(i=>{const arr=seatedArr.slice();arr[i]=p;
+        const sc=samples.filter(ex=>seatFit(cfg,arr,ex)).length*10+pref(i);
+        if(sc>best){best=sc;bs=[i]}else if(sc===best)bs.push(i)});
+      return bs[rnd(bs.length)];
     }
   }
-  return free[rnd(free.length)];
+  let s=sales?pick(ev):(pick(od)??pick(ev));
+  if(s==null)s=pick(free);
+  if(s==null){const m=Math.min(...free.map(same));const f=free.filter(i=>same(i)===m);s=f[rnd(f.length)]}
+  return s;
 }
 
 function makeStore(){
