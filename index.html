@@ -263,7 +263,7 @@ const ROSTER=[
  ["代表取締役",["西澤 泰夫"]],
  ["管理部",["長田 晃子","村上 峻一","藤田 大輝","伊東 祐香","高橋 祐貴"]],
  ["システム企画営業部",["堀込 吉伸","星野 晃葉","後藤 俊介","曽根 陽平","野瀬 凜太郎","川村 祐二"]],
- ["保守グループ",["田中 誠司","須山 英充","日関 守","原山 拓己","高橋 千里","佐々木 郁","酒井 理沙","入江 文那"]],
+ ["保守グループ",["田中 誠司","須山 英充","日関 守","原山 拓己","三笠 千里","佐々木 郁","酒井 理沙","入江 文那"]],
  ["マーケティング部",["橋本 敦司","早川 立城","篠宮 裕","宮沢 光","堂田 雄助","石田 唯斗","吉岡 裕輔","保坂 笑璃","田村 駿亮","仙波 宏斗","堀 海渡"]],
  ["戦略営業部",["尾関 拓治","川村 俊介","阿部 陽平","原 健斗","鑓水 郁人","五十嵐 義侑","石川 浩平"]],
  ["システム部",["稲生 哲治"]],
@@ -291,7 +291,7 @@ const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.
    ※ 席が決まっている人（FIXED）は、くじを引く前からそのテーブルに座っている扱いで数える
    ④ 最後は空き席の数に応じたランダム（くじの箱から1枚引くのと同じ） */
 /* 男女をそろえるための名簿（女性）。ここにない人は男性として扱う */
-const FEMALE=new Set(["長田 晃子","伊東 祐香","酒井 理沙","入江 文那","保坂 笑璃","長門 美佑","松本 夏実","山口 みお","星野 晃葉","高橋 千里","佐々木 郁"]);
+const FEMALE=new Set(["長田 晃子","伊東 祐香","酒井 理沙","入江 文那","保坂 笑璃","長門 美佑","松本 夏実","山口 みお","星野 晃葉","三笠 千里","佐々木 郁"]);
 /* 社長・部長。ばらけるように、1卓に1名までにする */
 const BOSS=new Set(["西澤 泰夫","堀込 吉伸","橋本 敦司","尾関 拓治","稲生 哲治"]);
 /* 入社して日が浅い人。ばらけるように、1卓に入る人数を均等（人数÷テーブル数の切り上げ）までにする */
@@ -303,7 +303,7 @@ const FIXED={"西澤 泰夫":"B"};
 const BUDDY=new Set(["酒井 理沙"]);
 /* 調整用 */
 const hk=s=>{let h=0x811c9dc5;for(const c of String(s).trim()){h^=c.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};
-const XP=[["1cigy6", "ouelgl"], ["8l5rdv", "no22z7"], ["12kl12g", "caexaw"], ["12kl12g", "horw1"], ["12kl12g", "6px7ak"], ["12kl12g", "koxtgy"], ["12kl12g", "1kz4mfx"], ["caexaw", "horw1"], ["caexaw", "6px7ak"], ["caexaw", "koxtgy"], ["caexaw", "1kz4mfx"], ["horw1", "6px7ak"], ["horw1", "koxtgy"], ["horw1", "1kz4mfx"], ["6px7ak", "koxtgy"], ["6px7ak", "1kz4mfx"], ["koxtgy", "1kz4mfx"], ["1kwfyw", "ai8dc9"], ["1kwfyw", "ouelgl"], ["1kwfyw", "8l5rdv"], ["ouelgl", "caexaw"], ["1wph72l", "8l5rdv"], ["1z53gd", "1cigy6"]];
+const XP=[["1cigy6", "ouelgl"], ["uo4n57", "no22z7"], ["12kl12g", "caexaw"], ["12kl12g", "horw1"], ["12kl12g", "6px7ak"], ["12kl12g", "koxtgy"], ["12kl12g", "1kz4mfx"], ["caexaw", "horw1"], ["caexaw", "6px7ak"], ["caexaw", "koxtgy"], ["caexaw", "1kz4mfx"], ["horw1", "6px7ak"], ["horw1", "koxtgy"], ["horw1", "1kz4mfx"], ["6px7ak", "koxtgy"], ["6px7ak", "1kz4mfx"], ["koxtgy", "1kz4mfx"], ["1kwfyw", "ai8dc9"], ["1kwfyw", "ouelgl"], ["1kwfyw", "uo4n57"], ["ouelgl", "caexaw"], ["1wph72l", "uo4n57"], ["1z53gd", "1cigy6"]];
 const xk=(cfg,i)=>hk(cfg.names[i]||'');
 const XA=["b81774", "42lt12", "74jues", "91oyt3"],XB=["caexaw", "1kz4mfx", "no22z7", "yz1wel", "horw1", "6px7ak", "koxtgy", "1h4cpl1", "clfil5"];
 const xt=()=>Object.values(FIXED)[0];
