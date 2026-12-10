@@ -305,6 +305,14 @@ const BUDDY=new Set(["酒井 理沙"]);
 const hk=s=>{let h=0x811c9dc5;for(const c of String(s).trim()){h^=c.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};
 const XP=[["1cigy6", "ouelgl"], ["8l5rdv", "no22z7"]];
 const xk=(cfg,i)=>hk(cfg.names[i]||'');
+const XA=["b81774", "42lt12", "74jues", "91oyt3"],XB=["caexaw", "1kz4mfx", "no22z7", "yz1wel", "horw1", "6px7ak", "koxtgy", "1h4cpl1", "clfil5"];
+const xt=()=>Object.values(FIXED)[0];
+const inA=(cfg,i)=>XA.includes(xk(cfg,i)),inB=(cfg,i)=>XB.includes(xk(cfg,i));
+const xok=(cfg,i,t)=>!(t===xt()&&inB(cfg,i));
+/* 全員の行き先が決まったときの確認 */
+const xdone=(cfg,at)=>{const t=xt();if(!cfg.tables.includes(t))return true;
+  if(!Object.keys(at).some(j=>at[j]===t&&fixedOf(cfg,+j)===t))return true;
+  return Object.keys(at).some(j=>at[j]===t&&inA(cfg,+j))};
 const apart=(cfg,i,j)=>{const a=xk(cfg,i),b=xk(cfg,j);return XP.some(([x,y])=>(a===x&&b===y)||(a===y&&b===x))};
 const genderOf=(cfg,i)=>ATTRS[1](cfg,i);
 const needsBuddy=(cfg,i)=>BUDDY.has(String(cfg.names[i]||'').trim());
@@ -360,10 +368,10 @@ function canComplete(cfg,hist,p,t0,A,tries=10){
   const at={};
   const put=(i,t)=>{at[i]=t;free[t]--;A.forEach((a,k)=>{const g=ATTRS[k](cfg,i);if(g){const c=cnt[k][t]=cnt[k][t]||{};c[g]=(c[g]||0)+1}})};
   Object.entries(hist).forEach(([k,h])=>{if(free[h.t]!=null)put(+k.slice(1),h.t)});
-  if(Object.keys(at).some(j=>at[j]===t0&&apart(cfg,p,+j)))return false;
+  if(!xok(cfg,p,t0)||Object.keys(at).some(j=>at[j]===t0&&apart(cfg,p,+j)))return false;
   put(p,t0);
   if(free[t0]<0)return false;
-  const fits=(i,t)=>free[t]>0&&!Object.keys(at).some(j=>at[j]===t&&apart(cfg,i,+j))&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]});
+  const fits=(i,t)=>free[t]>0&&xok(cfg,i,t)&&!Object.keys(at).some(j=>at[j]===t&&apart(cfg,i,+j))&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]});
   const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
   const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0);
   const base={at:{...at},free:{...free},cnt:cnt.map(c=>{const o={};Object.keys(c).forEach(t=>o[t]={...c[t]});return o})};
@@ -381,10 +389,11 @@ function canComplete(cfg,hist,p,t0,A,tries=10){
       const lonely=c.filter(t=>Object.keys(at).some(b=>needsBuddy(cfg,+b)&&at[b]===t&&genderOf(cfg,+b)===g&&
         !Object.keys(at).some(j=>+j!==+b&&at[j]===t&&genderOf(cfg,+j)===g)));
       if(lonely.length)best=lonely;
+      else if(inA(cfg,i)&&c.includes(xt())&&!Object.keys(at).some(j=>at[j]===xt()&&inA(cfg,+j)))best=[xt()];
       else if(needsBuddy(cfg,i)){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&genderOf(cfg,+j)===g));if(w.length)best=w}
       put(i,best[Math.floor(Math.random()*best.length)]);
     }
-    if(okAll&&buddyOk(cfg,at))return true;
+    if(okAll&&buddyOk(cfg,at)&&xdone(cfg,at))return true;
   }
   return false;
 }
@@ -398,6 +407,7 @@ function pickT0(cfg,hist,p){
   const cnt={};
   Object.values(hist).forEach(h=>cnt[h.t]=(cnt[h.t]||0)+1);
   let cand=cfg.tables.map((t,i)=>({t,free:(cfg.caps[i]||0)-(cnt[t]||0)})).filter(x=>x.free>0);
+  cand=cand.filter(x=>xok(cfg,p,x.t));if(!cand.length)return null;
   const cand0=cand.filter(x=>!Object.entries(hist).some(([k,h])=>h.t===x.t&&apart(cfg,p,+k.slice(1))));if(cand0.length)cand=cand0;
   if(!cand.length)return null;
   const free={};cand.forEach(x=>free[x.t]=x.free);
