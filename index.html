@@ -118,9 +118,47 @@ body.board .rules .rt{font-size:clamp(16px,1.5vw,26px)}
 .conn.on i{background:#2fae62}.conn.off i{background:var(--xred)}.conn.local i{background:var(--gold)}
 .names .dh{grid-column:1/-1;color:var(--gold);font-weight:800;font-size:13px;letter-spacing:.08em;margin:8px 0 0;border-bottom:1px solid rgba(232,185,49,.45);padding-bottom:2px}.names .dh:first-child{margin-top:0}
 .nm b{width:auto;min-width:22px;padding:0 6px;border-radius:999px}
+/* ===== ノートPC・PCの全画面で「くじ画面」「座席表」をそれぞれ1画面に収める ===== */
+@media (min-width:900px) and (orientation:landscape){
+  body:not(.board) .top{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:540px}
+  body:not(.board) header.band{flex:none;padding:clamp(10px,2.4vh,30px) max(5vw,16px) 0}
+  body:not(.board) header .xm{font-size:clamp(12px,1.8vh,15px);margin:0 0 2px}
+  body:not(.board) header h1{font-size:clamp(26px,5.6vh,48px)}
+  body:not(.board) header p#sub{margin-top:2px;font-size:clamp(13px,1.9vh,16px)}
+  body:not(.board) .garland{height:clamp(14px,3vh,34px);margin-top:clamp(2px,.8vh,10px)}
+  body:not(.board) .stage{flex:1;min-height:0;display:flex;padding-top:clamp(4px,1vh,8px);padding-bottom:clamp(10px,2.6vh,32px)}
+  body:not(.board) .stage>.st{flex:1;min-height:0;width:100%;align-items:stretch}
+  /* 左：プレゼント箱は、空いている高さに合わせて大きさが決まる */
+  body:not(.board) .st>.box{container-type:size;aspect-ratio:auto;max-height:none;height:100%;width:100%}
+  body:not(.board) .box svg{inset:auto;width:min(100cqw,133cqh);height:min(75cqw,100cqh);left:50%;top:50%;transform:translate(-50%,-50%)}
+  body:not(.board) .ticket{padding:clamp(8px,1.6cqh,14px) clamp(16px,3cqw,26px) clamp(10px,2cqh,18px)}
+  body:not(.board) .ticket .big{font-size:clamp(48px,min(11vw,19cqh),120px)}
+  body:not(.board) .ticket .who,body:not(.board) .ticket .lab{font-size:clamp(13px,2.6cqh,15px)}
+  /* 右：名前の一覧が残りの高さいっぱいに伸び、下のボタンは常に見える */
+  body:not(.board) .ctl{min-height:0;height:100%;gap:clamp(6px,1.4vh,14px);justify-content:flex-start}
+  body:not(.board) .ctl .count{flex:none;font-size:clamp(14px,2vh,17px);line-height:1.2}
+  body:not(.board) .ctl .count b{font-size:clamp(26px,5vh,40px)}
+  body:not(.board) #whoWrap:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+  body:not(.board) .hint{flex:none;font-size:clamp(13px,1.9vh,15px);margin-bottom:4px}
+  body:not(.board) .names{flex:1;min-height:0;max-height:none;align-content:start}
+  body:not(.board) .nm{min-height:clamp(36px,5.4vh,44px);font-size:clamp(13px,1.9vh,15px)}
+  body:not(.board) .ctl .row,body:not(.board) #draw,body:not(.board) #nextNo{flex:none}
+  body:not(.board) .stage .row{flex-wrap:nowrap;gap:6px}
+  body:not(.board) .stage .row button{flex:1 1 auto;white-space:nowrap;min-height:clamp(36px,5vh,44px);padding:6px 10px;font-size:clamp(13px,1.9vh,15px)}
+  /* 座席表：見出し・席の決め方・配置図を1画面に */
+  body:not(.board) #mapSec{height:100vh;height:100dvh;min-height:540px;display:flex;flex-direction:column;padding-top:clamp(10px,2.4vh,30px);padding-bottom:clamp(10px,2.4vh,30px)}
+  body:not(.board) #mapSec>.wrap{flex:1;min-height:0;width:100%;display:flex;flex-direction:column}
+  body:not(.board) #mapH{flex:none;font-size:clamp(18px,3.2vh,26px);margin:0 0 clamp(4px,1vh,10px)}
+  body:not(.board) #mapSec .rules{flex:none;margin:0 0 clamp(6px,1.2vh,14px);padding:clamp(6px,1.2vh,12px) 18px;line-height:1.5}
+  body:not(.board) #mapSec .rules .rt{font-size:clamp(15px,2.2vh,20px)}
+  body:not(.board) #mapSec .rules li{font-size:clamp(13px,2vh,18px)}
+  body:not(.board) .mapwrap{flex:1;min-height:0;overflow:hidden;padding:clamp(4px,1vh,10px)}
+  body:not(.board) .mapwrap svg{min-width:0;width:100%;height:100%}
+}
 </style>
 </head>
 <body>
+<div class="top">
 <header class="band snowy"><div class="wrap">
   <p class="xm">Merry Christmas &amp; 良いお年を</p>
   <h1>忘年会 席くじ</h1>
@@ -163,6 +201,7 @@ body.board .rules .rt{font-size:clamp(16px,1.5vw,26px)}
     </div>
   </div>
 </div></section>
+</div>
 
 <section class="band" id="mapSec"><div class="wrap">
   <div class="bhd"><h2>忘年会 座席表</h2><span id="bCnt"></span></div>
