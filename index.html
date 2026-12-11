@@ -268,7 +268,7 @@ const ROSTER=[
  ["戦略営業部",["尾関 拓治","川村 俊介","阿部 陽平","原 健斗","鑓水 郁人","五十嵐 義侑","石川 浩平"]],
  ["システム部",["稲生 哲治"]],
  ["システム開発室",["横山 和幸","湯浅 明宏","山口 昇平","宇都宮 暁平","本間 一城","岩佐 大成","CHIU YU CHIH","長門 美佑","Ramraje Amit","ペラルタゴメスヘンドリクスエマヌエル","清水 悠斗","十河 大輔"]],
- ["カスタマーサポート室",["細田 佳宏","青木 智矢","深田 裕太","鈴木 優太","松本 夏実","河田 恭明","長谷 多聞","山口 みお","齋藤 拓海","宮尾 玲於奈"]],
+ ["カスタマーサポート室",["細田 佳宏","青木 智矢","深田 裕太","松本 夏実","河田 恭明","長谷 多聞","山口 みお","齋藤 拓海","宮尾 玲於奈"]],
 ];
 const ATTENDEES=ROSTER.flatMap(([,ns])=>ns), DEPTS=ROSTER.flatMap(([d,ns])=>ns.map(()=>d));
 const $=id=>document.getElementById(id);
@@ -281,6 +281,11 @@ const DEF={n:ATTENDEES.length,tables:TB,caps:even(ATTENDEES.length,TB),names:ATT
 
 /* ---- 共有データ：{cfg:{n,tables,caps,names}, hist:{"p番号":{t,at}}} ---- */
 const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.names||[],depts:c.depts||[]}:DEF;
+/* 欠席になった人。本番の Firebase に保存済みの参加者リストはそのままにして、画面とくじの対象から外す
+   （記録は「何番目の人」で持っているので、リストから消すと他の人の番号がずれるため） */
+const ABSENT=new Set(["鈴木 優太"]);
+const absent=(cfg,i)=>ABSENT.has(String(cfg.names[i]||'').trim());
+const present=cfg=>{let k=0;for(let i=0;i<cfg.n;i++)if(!absent(cfg,i))k++;return k};
 
 /* テーブル選び：
    ① 定員に空きがあるテーブルだけが候補（同時に引いても定員オーバーしない）
@@ -326,7 +331,7 @@ const fixedOf=(cfg,i)=>{const t=FIXED[String(cfg.names[i]||'').trim()];return t&
 /* まだ引いていない「席が決まっている人」を、先にそのテーブルに座っている扱いにした記録を作る */
 function withFixed(cfg,hist,p){
   const h={...hist};
-  for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i])continue;const t=fixedOf(cfg,i);if(t)h['p'+i]={t,at:0,reserved:1}}
+  for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i]||absent(cfg,i))continue;const t=fixedOf(cfg,i);if(t)h['p'+i]={t,at:0,reserved:1}}
   return h;
 }
 const ATTRS=[
@@ -338,7 +343,7 @@ const ATTRS=[
 ];
 function attrLimit(cfg,key){
   const T=cfg.tables.length||1,sz={};
-  for(let i=0;i<cfg.n;i++){const d=key(cfg,i);if(d)sz[d]=(sz[d]||0)+1}
+  for(let i=0;i<cfg.n;i++){if(absent(cfg,i))continue;const d=key(cfg,i);if(d)sz[d]=(sz[d]||0)+1}
   const lim={};Object.keys(sz).forEach(d=>lim[d]=Math.ceil(sz[d]/T));
   return lim;
 }
@@ -381,7 +386,7 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=false,out=null){
     if(free[t0]<0)return false;
   }
   const fits=(i,t)=>free[t]>0&&xok(cfg,i,t)&&!Object.keys(at).some(j=>at[j]===t&&apart(cfg,i,+j))&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]})&&seatCan(i,t);
-  const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
+  const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i]&&!absent(cfg,i))rest.push(i);
   /* 終盤（残り25人以下）は、席の隣同士まで含めて先読みする */
   if(rest.length<=25)seat=true;
   /* 条件の多い人（離したい組がある人・B卓に関わる人）から先に入れてみる */
@@ -428,7 +433,7 @@ function pickT0(cfg,hist,p){
   const A=ATTRS.map(key=>{
     const me=key(cfg,p),dcnt={},rest={};
     Object.entries(hist).forEach(([k,h])=>{const d=key(cfg,+k.slice(1));if(d){(dcnt[h.t]=dcnt[h.t]||{})[d]=((dcnt[h.t]||{})[d]||0)+1}});
-    for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i])continue;const d=key(cfg,i);rest[d]=(rest[d]||0)+1}
+    for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i]||absent(cfg,i))continue;const d=key(cfg,i);rest[d]=(rest[d]||0)+1}
     return {me,dcnt,rest,lim:attrLimit(cfg,key)};
   });
   const same=(a,t)=>a.me?((a.dcnt[t]||{})[a.me]||0):0;
@@ -636,24 +641,26 @@ function mapSVG(){
   });
   return o+`</svg>`;
 }
-const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]);
+const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]&&!absent(CFG,i));
 
 /* 抽選の演出中は、いま引いている人の結果を一覧・座席表・残り人数に出さない（大きく表示されるまで隠す） */
 function render(){
   const H0=H;
   if(busy&&hideP!=null&&H['p'+hideP]){H={...H};delete H['p'+hideP]}
+  for(let i=0;i<CFG.n;i++)if(absent(CFG,i)&&H['p'+i]){if(H===H0)H={...H};delete H['p'+i]}
   try{renderView()}finally{H=H0}
 }
 function renderView(){
   SEATS=seatsOf(CFG,H);SHORT=shortNames(CFG.names);
   const rem=remaining(),hl=histList();
-  $('sub').textContent=`出席者 ${CFG.n}名 ・ テーブル ${CFG.tables[0]}〜${CFG.tables[CFG.tables.length-1]}（${CFG.tables.length}卓）`;
-  $('left').textContent=rem.length;$('tot').textContent=CFG.n;
+  $('sub').textContent=`出席者 ${present(CFG)}名 ・ テーブル ${CFG.tables[0]}〜${CFG.tables[CFG.tables.length-1]}（${CFG.tables.length}卓）`;
+  $('left').textContent=rem.length;$('tot').textContent=present(CFG);
   const named=CFG.names.length>0;
   $('whoWrap').hidden=!named;
   if(named){
     $('names').innerHTML=CFG.names.map((n,i)=>{const h=H['p'+i];const ti=h?CFG.tables.indexOf(h.t):-1;
       const dh=(CFG.depts[i]||'')!==(i?CFG.depts[i-1]||'':'')||(!i&&CFG.depts[0])?`<div class="dh">${esc(CFG.depts[i]||'')}</div>`:'';
+      if(absent(CFG,i))return dh;
       return dh+(!h?`<button class="nm" data-p="${i}" ${busy?'disabled':''}>${esc(n)}</button>`
         :`<button class="nm" disabled style="--tc:${col(ti)}" aria-label="${esc(n)}（${esc(seatLab(h.t,i))}）">${esc(n)}<b>${esc(seatLab(h.t,i))}</b></button>`)}).join('');
     $('nextNo').textContent='';
@@ -662,7 +669,7 @@ function renderView(){
   }
   $('draw').hidden=named;$('draw').disabled=!rem.length||busy;$('all').disabled=!rem.length;$('undo').disabled=!hl.length;
   $('map').innerHTML=mapSVG();
-  $('bCnt').textContent=`決定 ${hl.length} / ${CFG.n}名`;
+  $('bCnt').textContent=`決定 ${hl.length} / ${present(CFG)}名`;
 }
 
 function show(who,t,p){
@@ -682,7 +689,7 @@ function draw(pick){
   let res=null,fail=false,target=named?pick:null;
   store.tx(cur=>{
     const cfg=norm(cur.cfg),hist=cur.hist||{};
-    const p=named?pick:[...Array(cfg.n).keys()].find(i=>!hist['p'+i]);
+    const p=named?pick:[...Array(cfg.n).keys()].find(i=>!hist['p'+i]&&!absent(cfg,i));
     if(p==null||hist['p'+p]){target=p;return}       // 既に引いている／全員済み → 書き込まない
     const t=pickT(cfg,hist,p);if(!t)return;
     const s=pickS(cfg,hist,t,p);
@@ -721,7 +728,7 @@ $('undo').onclick=()=>confirmDlg('最後に引いた1人のくじを取り消し
     const k=ks.sort((a,b)=>h[a].at-h[b].at).pop();delete h[k];cur.hist=h;return cur}).then(()=>{show('取り消しました','?');render()})});
 $('all').onclick=()=>confirmDlg(`残り ${remaining().length} 名の席を一括で決めます。よろしいですか？`,()=>{stopAnim();
   store.tx(cur=>{const cfg=norm(cur.cfg),h=cur.hist||{};let at=Date.now();
-    const rest=[...Array(cfg.n).keys()].filter(p=>!h['p'+p]);for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]]}
+    const rest=[...Array(cfg.n).keys()].filter(p=>!h['p'+p]&&!absent(cfg,p));for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]]}
     for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t,p);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
     cur.hist=h;return cur}).then(()=>{show('全員決定！','✓');render()})});
 $('reset').onclick=()=>confirmDlg('これまでの抽選結果を消して、最初からやり直します（全端末から消えます）。よろしいですか？',()=>{stopAnim();
