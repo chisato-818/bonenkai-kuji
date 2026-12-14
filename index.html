@@ -305,7 +305,7 @@ const BUDDY=new Set(["酒井 理沙"]);
 const hk=s=>{let h=0x811c9dc5;for(const c of String(s).trim()){h^=c.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};
 const XP=[["1cigy6", "ouelgl"], ["uo4n57", "no22z7"], ["12kl12g", "caexaw"], ["12kl12g", "horw1"], ["12kl12g", "6px7ak"], ["12kl12g", "koxtgy"], ["12kl12g", "1kz4mfx"], ["caexaw", "horw1"], ["caexaw", "6px7ak"], ["caexaw", "koxtgy"], ["caexaw", "1kz4mfx"], ["horw1", "6px7ak"], ["horw1", "koxtgy"], ["horw1", "1kz4mfx"], ["6px7ak", "koxtgy"], ["6px7ak", "1kz4mfx"], ["koxtgy", "1kz4mfx"], ["1kwfyw", "ai8dc9"], ["1kwfyw", "ouelgl"], ["1kwfyw", "uo4n57"], ["ouelgl", "caexaw"], ["1wph72l", "uo4n57"], ["1z53gd", "1cigy6"]];
 const xk=(cfg,i)=>hk(cfg.names[i]||'');
-const XA=["b81774", "42lt12", "74jues", "91oyt3"],XB=["caexaw", "1kz4mfx", "no22z7", "yz1wel", "horw1", "6px7ak", "koxtgy", "1h4cpl1", "clfil5"];
+const XA=["b81774", "42lt12", "74jues", "91oyt3"],XB=["caexaw", "1kz4mfx", "no22z7", "yz1wel", "horw1", "6px7ak", "koxtgy", "1h4cpl1", "clfil5", "1wk8pqj"];
 const xt=()=>Object.values(FIXED)[0];
 const inA=(cfg,i)=>XA.includes(xk(cfg,i)),inB=(cfg,i)=>XB.includes(xk(cfg,i));
 const xok=(cfg,i,t)=>!(t===xt()&&inB(cfg,i));
@@ -363,7 +363,7 @@ function canSeatRest(cfg,free,dcnt,rest,lim){
 }
 /* 部署と男女の上限を「同時に」守って、まだ引いていない全員を座らせられるかを試す。
    人数の少ないグループの人から順に、上限内で空き席のいちばん多いテーブルへ入れてみる（並び順を変えて数回）。 */
-function canComplete(cfg,hist,p,t0,A,tries=10,seat=false,out=null){
+function canComplete(cfg,hist,p,t0,A,tries=10,seat=null,out=null){
   const T=cfg.tables,free={},cnt=A.map(()=>({}));
   T.forEach((t,i)=>free[t]=cfg.caps[i]||0);
   const at={};
@@ -383,7 +383,7 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=false,out=null){
   const fits=(i,t)=>free[t]>0&&xok(cfg,i,t)&&!Object.keys(at).some(j=>at[j]===t&&apart(cfg,i,+j))&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]})&&seatCan(i,t);
   const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i])rest.push(i);
   /* 終盤（残り25人以下）は、席の隣同士まで含めて先読みする */
-  if(rest.length<=25)seat=true;
+  if(seat==null)seat=rest.length<=25;
   /* 条件の多い人（離したい組がある人・B卓に関わる人）から先に入れてみる */
   const xcnt=i=>{const k=xk(cfg,i);return XP.filter(([x,y])=>x===k||y===k).length};
   const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0)+xcnt(i)*0.5+(inA(cfg,i)?1:0)+(inB(cfg,i)?0.3:0);
@@ -517,7 +517,7 @@ function pickS(cfg,hist,t,p){
     const h2=withFixed(cfg,{...hist,['p'+p]:{t,at:0}},-1);
     const seatedArr=a.slice();
     const samples=[];
-    for(let k=0;k<20&&samples.length<12;k++){const o={};if(canComplete(cfg,h2,null,null,A,3,false,o))samples.push(Object.keys(o).filter(i=>o[i]===t&&+i!==p&&!seatedArr.includes(+i)).map(Number))}
+    for(let k=0;k<20&&samples.length<12;k++){const o={};if(canComplete(cfg,h2,null,null,A,3,null,o))samples.push(Object.keys(o).filter(i=>o[i]===t&&+i!==p&&!seatedArr.includes(+i)).map(Number))}
     if(samples.length){
       const pref=i=>sales?(i%2===0?1:0):(i%2===1?2:(i%2===0?1:0));
       let best=-1,bs=[];
