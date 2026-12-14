@@ -90,6 +90,7 @@ body.board .conn{left:auto;bottom:auto;right:16px;top:16px}body.board .bhd span{
 @media(prefers-reduced-motion:reduce){.seat.nw rect{animation:none}}
 /* ===== プログラム（座席表の下。テレビでスクロールして1画面で見せる） ===== */
 .prog{background:var(--red);color:#fff;background-image:linear-gradient(var(--red) 55%,var(--red2));min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+.prog{padding-top:clamp(10px,2.6vh,40px);padding-bottom:clamp(10px,2.6vh,40px)}
 .prog>.wrap,body.board .prog>.wrap{width:100%;max-width:1080px}
 .prog .xm{color:var(--gold);font-family:"Mochiy Pop One",sans-serif;font-size:clamp(14px,2vh,18px);margin:0 0 2px;text-align:center}
 .prog h2{color:#fff;text-align:center;font-size:clamp(30px,6.4vh,60px);line-height:1.1;margin:0}
@@ -307,6 +308,7 @@ body.board .rules .rt{font-size:clamp(16px,1.5vw,26px)}
     <li><time>20:30〜</time><span class="ev">中締め＆記念撮影</span></li>
     <li><time>21:00〜</time><span class="ev">フリータイム</span></li>
     <li><time>22:00</time><span class="ev">忘年会終了</span></li>
+    <li><time>22:00〜</time><span class="ev">片付け</span></li>
   </ol>
   </div>
 </div></section>
