@@ -741,9 +741,14 @@ function mapSVG(){
 const remaining=()=>[...Array(CFG.n).keys()].filter(i=>!H['p'+i]&&!absent(CFG,i));
 
 /* 抽選の演出中は、いま引いている人の結果を一覧・座席表・残り人数に出さない（大きく表示されるまで隠す） */
+/* ほかの画面（会場スクリーン・別のPC）で引かれた結果は、届いてから演出が終わるころ（REVEAL_MS）まで隠す */
+const REVEAL_MS=1300,seenAt={};let revealTimer=null;
 function render(){
   const H0=H;
   if(busy&&hideP!=null&&H['p'+hideP]){H={...H};delete H['p'+hideP]}
+  {const now=Date.now();let wait=0;
+   for(const k of Object.keys(H)){const w=seenAt[k]?REVEAL_MS-(now-seenAt[k]):0;if(w>0){if(H===H0)H={...H};delete H[k];wait=Math.max(wait,w)}}
+   clearTimeout(revealTimer);if(wait>0)revealTimer=setTimeout(render,wait+20);}
   for(let i=0;i<CFG.n;i++)if(absent(CFG,i)&&H['p'+i]){if(H===H0)H={...H};delete H['p'+i]}
   try{renderView()}finally{H=H0}
 }
@@ -799,7 +804,7 @@ function draw(pick){
   const fin=()=>{
     stopAnim();
     if(!res){show(fail==='full'?'くじが残っていません':'通信できませんでした。もう一度押してください','?');render();return}
-    render();show(label(res.p)+' さん',res.t,res.p);const k=$('tk');k.classList.remove('pop');void k.offsetWidth;k.classList.add('pop');render();
+    seenAt['p'+res.p]=0;render();show(label(res.p)+' さん',res.t,res.p);const k=$('tk');k.classList.remove('pop');void k.offsetWidth;k.classList.add('pop');render();
   };
   let n=0;const started=Date.now();
   anim=setInterval(()=>{
@@ -827,7 +832,7 @@ $('all').onclick=()=>confirmDlg(`残り ${remaining().length} 名の席を一括
   store.tx(cur=>{const cfg=norm(cur.cfg),h=cur.hist||{};let at=Date.now();
     const rest=[...Array(cfg.n).keys()].filter(p=>!h['p'+p]&&!absent(cfg,p));for(let i=rest.length-1;i>0;i--){const j=rnd(i+1);[rest[i],rest[j]]=[rest[j],rest[i]]}
     for(const p of rest){const t=pickT(cfg,h,p);if(!t)break;const s=pickS(cfg,h,t,p);h['p'+p]=s==null?{t,at:at++}:{t,s,at:at++}}
-    cur.hist=h;return cur}).then(()=>{show('全員決定！','✓');render()})});
+    cur.hist=h;return cur}).then(()=>{Object.keys(H).forEach(k=>seenAt[k]=0);show('全員決定！','✓');render()})});
 $('reset').onclick=()=>confirmDlg('これまでの抽選結果を消して、最初からやり直します（全端末から消えます）。よろしいですか？',()=>{stopAnim();
   store.tx(cur=>{cur.hist=null;return cur}).then(()=>{show('くじを引いてください','?');render()})});
 $('copy').onclick=async()=>{
@@ -878,6 +883,7 @@ store.onConn(on=>{const el=$('conn');
 let first=true;
 store.subscribe(v=>{
   CFG=norm(v.cfg);H=v.hist||{};
+  {const now=Date.now();for(const k of Object.keys(H))if(!(k in seenAt))seenAt[k]=first?0:now;}
   render();
   if(first){first=false;fillSet();const hl=histList(),last=hl[hl.length-1];if(last)show(label(last.p)+' さん',last.t,last.p)}
 });
