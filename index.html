@@ -431,6 +431,11 @@ const nbBad=(cfg,x,y)=>{const gx=sgOf(cfg,x);return (gx&&gx===sgOf(cfg,y))||(isH
 const hSeatOk=(cfg,a)=>{for(let s=0;s<a.length;s++){if(!isH(cfg,a[s]))continue;
   if(!NB(s,a.length).some(j=>a[j]==null||eligF(cfg,a[j],a[s])))return false}return true};
 const hTableOk=(cfg,at)=>{const h=hIdx(cfg);if(h<0||at[h]==null)return true;return Object.keys(at).some(j=>at[j]===at[h]&&eligF(cfg,+j,h))};
+const XG=["b81774", "kxj8zq", "42lt12", "c2u9pc", "91oyt3", "74jues", "k42ybq", "5ohczo", "wkbswg", "16cblis", "1pn7waf"];
+const isG=(cfg,i)=>i!=null&&XG.includes(xk(cfg,i));
+/* 調整：どの卓にも1人以上 */
+const gTableOk=(cfg,at)=>{if(!cfg.names.some((n,i)=>isG(cfg,i)&&!absent(cfg,i)))return true;
+  return cfg.tables.every((t,k)=>!(cfg.caps[k]>0)||Object.keys(at).some(j=>at[j]===t&&isG(cfg,+j)))};
 const apart=(cfg,i,j)=>{const a=xk(cfg,i),b=xk(cfg,j);return XP.some(([x,y])=>(a===x&&b===y)||(a===y&&b===x))};
 const genderOf=(cfg,i)=>ATTRS[1](cfg,i);
 const needsBuddy=(cfg,i)=>BUDDY.has(String(cfg.names[i]||'').trim());
@@ -518,7 +523,7 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=null,out=null){
     const unput=(i,t)=>{delete at[i];free[t]++;A.forEach((a,k)=>{const g=ATTRS[k](cfg,i);if(g)cnt[k][t][g]--})};
     const order=rest.slice().sort((x,y)=>scar(y)-scar(x));let nodes=0;
     const dfs=k=>{if(++nodes>100000)return false;
-      if(k===order.length)return buddyOk(cfg,at)&&xdone(cfg,at)&&hTableOk(cfg,at)&&seatsAllOk(cfg,hist,at);
+      if(k===order.length)return buddyOk(cfg,at)&&xdone(cfg,at)&&hTableOk(cfg,at)&&gTableOk(cfg,at)&&seatsAllOk(cfg,hist,at);
       const i=order[k];for(const t of T){if(!fits(i,t))continue;put(i,t);if(dfs(k+1))return true;unput(i,t)}return false};
     if(dfs(0)){if(out)Object.assign(out,at);return true}
     return false;
@@ -541,11 +546,12 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=null,out=null){
       if(lonely.length)best=lonely;
       else if(hh_>=0&&at[hh_]!=null&&eligF(cfg,i,hh_)&&c.includes(at[hh_])&&!Object.keys(at).some(j=>at[j]===at[hh_]&&eligF(cfg,+j,hh_)))best=[at[hh_]];
       else if(inA(cfg,i)&&c.includes(xt())&&!Object.keys(at).some(j=>at[j]===xt()&&inA(cfg,+j)))best=[xt()];
+      else if(isG(cfg,i)&&c.some(t=>!Object.keys(at).some(j=>at[j]===t&&isG(cfg,+j))))best=c.filter(t=>!Object.keys(at).some(j=>at[j]===t&&isG(cfg,+j)));
       else if(i===hh_){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&eligF(cfg,+j,hh_)));if(w.length)best=w}
       else if(needsBuddy(cfg,i)){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&genderOf(cfg,+j)===g));if(w.length)best=w}
       put(i,best[Math.floor(Math.random()*best.length)]);
     }
-    if(okAll&&buddyOk(cfg,at)&&xdone(cfg,at)&&hTableOk(cfg,at)&&(!seat||seatsAllOk(cfg,hist,at))){if(out)Object.assign(out,at);return true}
+    if(okAll&&buddyOk(cfg,at)&&xdone(cfg,at)&&hTableOk(cfg,at)&&gTableOk(cfg,at)&&(!seat||seatsAllOk(cfg,hist,at))){if(out)Object.assign(out,at);return true}
   }
   return false;
 }
