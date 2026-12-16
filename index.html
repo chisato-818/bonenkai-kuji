@@ -584,6 +584,8 @@ function pickT0(cfg,hist,p){
   /* それでも見つからないときは、席（隣同士）のチェックだけ外して探す（ほかの条件は守る） */
   if(!ok2.length)ok2=cand.filter(x=>A.every(a=>!a.me||same(a,x.t)<a.lim[a.me])&&canComplete(cfg,hist,p,x.t,A,300,false));
   if(ok2.length)cand=ok2;
+  /* それでも見つからないとき（最後の手段）も、女性・部長・部署などの人数の上限だけは守る */
+  else{const c3=cand.filter(x=>A.every(a=>!a.me||same(a,x.t)<a.lim[a.me]));if(c3.length)cand=c3}
   /* 席：隣に同じ部署（営業系はひとくくり）の人がいない空き席がある卓を優先 */
   {const byT=seatsOf(cfg,Object.fromEntries(Object.entries(hist).filter(([k,h])=>!h.reserved))).byT,g=sgOf(cfg,p);
    const rsv=reservedSeats(cfg,hist,p);
