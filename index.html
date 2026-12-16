@@ -198,6 +198,12 @@ body.board .rules .rt{font-size:clamp(16px,1.5vw,26px)}
   body:not(.board) .mapwrap{flex:1;min-height:0;overflow:hidden;padding:clamp(4px,1vh,10px)}
   body:not(.board) .mapwrap svg{min-width:0;width:100%;height:100%}
 }
+/* 会場スクリーン：見出し・席の決め方の残りの高さに、配置図をぴったり収める */
+body.board #mapSec{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;box-sizing:border-box}
+body.board #mapSec>.wrap{flex:1;min-height:0;width:100%;display:flex;flex-direction:column}
+body.board .bhd,body.board #mapSec .rules{flex:none}
+body.board .mapwrap{flex:1;min-height:0}
+body.board .mapwrap svg{width:100%;height:100%}
 </style>
 </head>
 <body>
@@ -423,7 +429,7 @@ const eligF=(cfg,i,h)=>genderOf(cfg,i)==='女性'&&!isN(cfg,i)&&i!==h&&sgOf(cfg,
 const nbBad=(cfg,x,y)=>{const gx=sgOf(cfg,x);return (gx&&gx===sgOf(cfg,y))||(isH(cfg,x)&&isN(cfg,y))||(isH(cfg,y)&&isN(cfg,x))};
 /* 並びの確認（席が埋まっていない所は、あとで条件に合う人が来られるものとして扱う） */
 const hSeatOk=(cfg,a)=>{for(let s=0;s<a.length;s++){if(!isH(cfg,a[s]))continue;
-  if(![s-1,s+1].some(j=>j>=0&&j<a.length&&(a[j]==null||eligF(cfg,a[j],a[s]))))return false}return true};
+  if(!NB(s,a.length).some(j=>a[j]==null||eligF(cfg,a[j],a[s])))return false}return true};
 const hTableOk=(cfg,at)=>{const h=hIdx(cfg);if(h<0||at[h]==null)return true;return Object.keys(at).some(j=>at[j]===at[h]&&eligF(cfg,+j,h))};
 const apart=(cfg,i,j)=>{const a=xk(cfg,i),b=xk(cfg,j);return XP.some(([x,y])=>(a===x&&b===y)||(a===y&&b===x))};
 const genderOf=(cfg,i)=>ATTRS[1](cfg,i);
@@ -572,7 +578,7 @@ function pickT0(cfg,hist,p){
   if(ok2.length)cand=ok2;
   /* 席：隣に同じ部署（営業系はひとくくり）の人がいない空き席がある卓を優先 */
   {const byT=seatsOf(cfg,Object.fromEntries(Object.entries(hist).filter(([k,h])=>!h.reserved))).byT,g=sgOf(cfg,p);
-   const hasSeat=t=>{const a=byT[t]||[];return a.some((v,i)=>{if(v!=null||[i-1,i+1].some(j=>j>=0&&j<a.length&&a[j]!=null&&nbBad(cfg,a[j],p)))return false;const b=a.slice();b[i]=p;return hSeatOk(cfg,b)})};
+   const hasSeat=t=>{const a=byT[t]||[];return a.some((v,i)=>{if(v!=null||NB(i,a.length).some(j=>a[j]!=null&&nbBad(cfg,a[j],p)))return false;const b=a.slice();b[i]=p;return hSeatOk(cfg,b)})};
    const c2=cand.filter(x=>hasSeat(x.t));if(c2.length)cand=c2;}
   /* ③ 部署 → 男女 → 社長部長 → 入社浅い の順に、同じグループの人が少ないテーブルに絞る */
   A.forEach(a=>{if(a.me){const m=Math.min(...cand.map(x=>same(a,x.t)));cand=cand.filter(x=>same(a,x.t)===m)}});
@@ -584,6 +590,8 @@ function pickT0(cfg,hist,p){
    各テーブルの席番号は 1〜定員。くじでテーブルが決まったら、そのテーブルの空き席からランダムに1つ選ぶ。
    席番号のない古い記録は、引いた順に空いている若い番号の席に入れて表示する。 */
 const MAXSEAT=11;
+/* 席は机を一周する並び：両隣（最後の席と1番の席も隣どうし） */
+const NB=(i,n)=>n<3?[i-1,i+1].filter(j=>j>=0&&j<n):[(i-1+n)%n,(i+1)%n];
 function seatsOf(cfg,hist){
   const byT={},seat={};
   cfg.tables.forEach((t,i)=>byT[t]=Array(Math.min(cfg.caps[i]||0,MAXSEAT)).fill(null));
@@ -603,7 +611,7 @@ const SEATGROUP={"システム企画営業部":"営業系","マーケティン�
 const sgOf=(cfg,i)=>{const d=cfg.depts[i]||'';return SEATGROUP[d]||d};
 function seatFit(cfg,arr,extra){
   const d=i=>sgOf(cfg,i);
-  const okAt=(a,s,i)=>[s-1,s+1].every(j=>j<0||j>=a.length||a[j]==null||!nbBad(cfg,a[j],i));
+  const okAt=(a,s,i)=>NB(s,a.length).every(j=>a[j]==null||!nbBad(cfg,a[j],i));
   const freeN=arr.filter(v=>v==null).length;if(extra.length>freeN)return false;
   const cnt={};arr.concat(extra).forEach(i=>{if(i!=null&&d(i))cnt[d(i)]=(cnt[d(i)]||0)+1});
   const ord=extra.slice().sort((x,y)=>(cnt[d(y)]||0)-(cnt[d(x)]||0));
@@ -631,7 +639,7 @@ function pickS(cfg,hist,t,p){
   const a=seatsOf(cfg,hist).byT[t]||[],grp=p==null?'':sgOf(cfg,p);
   const free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
   if(!free.length)return null;
-  const same=i=>{if(p==null)return 0;let c=[i-1,i+1].filter(j=>j>=0&&j<a.length&&a[j]!=null&&nbBad(cfg,a[j],p)).length;
+  const same=i=>{if(p==null)return 0;let c=NB(i,a.length).filter(j=>a[j]!=null&&nbBad(cfg,a[j],p)).length;
     const b=a.slice();b[i]=p;if(!hSeatOk(cfg,b))c+=1;return c};
   const sales=p!=null&&!!SEATGROUP[cfg.depts[p]||''];
   const ev=free.filter(i=>i%2===0),od=free.filter(i=>i%2===1);
@@ -649,12 +657,12 @@ function pickS(cfg,hist,t,p){
       const pref=i=>sales?(i%2===0?1:0):(i%2===1?2:(i%2===0?1:0));
       let best=-1,bs=[];
       ok0.forEach(i=>{const arr=seatedArr.slice();arr[i]=p;
-        const hi=hIdx(cfg),nb=[i-1,i+1].filter(j=>j>=0&&j<arr.length);
+        const hi=hIdx(cfg),nb=NB(i,arr.length);
         /* 調整：対象の人の隣に、条件に合う人が来やすくする */
-        const hs=a.indexOf(hi),lonely=hs>=0&&![hs-1,hs+1].some(j=>j>=0&&j<a.length&&a[j]!=null&&eligF(cfg,a[j],hi));
+        const hs=a.indexOf(hi),lonely=hs>=0&&!NB(hs,a.length).some(j=>a[j]!=null&&eligF(cfg,a[j],hi));
         let adj=0;
         if(p===hi){if(nb.some(j=>arr[j]!=null&&eligF(cfg,arr[j],hi)))adj+=30;else if(nb.length===2&&nb.every(j=>arr[j]==null))adj+=10}
-        else if(lonely&&Math.abs(i-hs)===1)adj+=eligF(cfg,p,hi)?30:-30;
+        else if(lonely&&NB(hs,a.length).includes(i))adj+=eligF(cfg,p,hi)?30:-30;
         const sc=samples.filter(ex=>seatFit(cfg,arr,ex)).length*10+pref(i)+adj;
         if(sc>best){best=sc;bs=[i]}else if(sc===best)bs.push(i)});
       return bs[rnd(bs.length)];
@@ -713,19 +721,17 @@ const shortLab=i=>CFG.names.length?(SHORT[i]||CFG.names[i]):(i+1)+'番';
 const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at})).sort((a,b)=>a.at-b.at);
 
 /* ---- 配置図（SVG）----
-   上（テレビ側）が前。前側の長い辺には椅子を置かず、左右の短い辺と下の長い辺だけに置く。
-   1卓＝左端 最大3席・下の長い辺 最大5席・右端 最大3席（最大11席）。
-   端の席数：定員10〜11→左右3席ずつ、8〜9→2席ずつ、3〜7→1席ずつ。残りを下の辺に置く。
-   席番号はU字の順（左端 上→下、下の辺 左→右、右端 下→上）。 */
-const G={SW:92,SH:84,SG:4,EH:66,TW:276,TH:206,EG:8,BW:476,BH:298,GX:40,GY:40,X0:24,Y0:110};  /* 下の辺の席はテーブルより左右にはみ出してよい */
+   上（テレビ側）が前。席は机の4辺に置き、机を一周する並び。
+   定員10→上3・右2・下3・左2、11→上4・右2・下3・左2、9→上3・右2・下2・左2、8→上3・右1・下3・左1。
+   席番号は上の辺の左端を1番として時計回り（上 左→右、右 上→下、下 右→左、左 下→上）。 */
+const G={SW:92,SH:84,SG:4,EH:66,TW:276,TH:150,EG:8,BW:476,BH:334,GX:40,GY:40,X0:24,Y0:110};  /* 上下の辺の席はテーブルより左右にはみ出してよい */
+G.TX=G.SW+G.EG;G.TY=G.SH+G.EG;
 function seatGeom(c){
   c=Math.min(c,MAXSEAT);
-  const e=c>=10?3:c>=8?2:c>=3?1:0,bot=c-2*e,tx=G.SW+G.EG;
-  const side=(n,x)=>{const h=n*G.EH+(n-1)*G.SG,y0=(G.TH-h)/2;return [...Array(n).keys()].map(k=>({x,y:y0+k*(G.EH+G.SG),w:G.SW,h:G.EH}))};
-  const w=bot*G.SW+(bot-1)*G.SG,x0=tx+(G.TW-w)/2;
-  return [...side(e,0),
-    ...[...Array(bot).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y:G.TH+G.EG,w:G.SW,h:G.SH})),
-    ...side(e,tx+G.TW+G.EG).reverse()];
+  const e=c>=9?2:c>=4?1:0,rest=c-2*e,top=Math.ceil(rest/2),bot=rest-top;
+  const row=(n,y)=>{const w=n*G.SW+(n-1)*G.SG,x0=G.TX+(G.TW-w)/2;return [...Array(n).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y,w:G.SW,h:G.SH}))};
+  const side=(n,x)=>{const h=n*G.EH+(n-1)*G.SG,y0=G.TY+(G.TH-h)/2;return [...Array(n).keys()].map(k=>({x,y:y0+k*(G.EH+G.SG),w:G.SW,h:G.EH}))};
+  return [...row(top,0),...side(e,G.TX+G.TW+G.EG),...row(bot,G.TY+G.TH+G.EG).reverse(),...side(e,0).reverse()];
 }
 /* 名前を席の枠に収める：1〜3行のうち、いちばん大きな文字で入る分け方を選ぶ（途中で切るのは避ける） */
 const ew=s=>[...s].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1:.58),0);
@@ -751,9 +757,9 @@ function mapSVG(){
     const bx=G.X0+(i%3)*(G.BW+G.GX),by=G.Y0+Math.floor(i/3)*(G.BH+G.GY),c=col(i);
     const a=SEATS.byT[t]||[],filled=a.filter(v=>v!=null).length;
     o+=`<g transform="translate(${bx} ${by})">`;
-    o+=`<rect class="tbl" x="${G.SW+G.EG}" y="0" width="${G.TW}" height="${G.TH}" rx="10" fill="${c}" fill-opacity=".1" stroke="${c}"/>`;
-    o+=`<text class="tbt" x="${G.SW+G.EG+G.TW/2}" y="${G.TH/2-12}" fill="${c}">${esc(t)}</text>`;
-    o+=`<text class="tbc" x="${G.SW+G.EG+G.TW/2}" y="${G.TH-24}">${filled} / ${a.length}名</text>`;
+    o+=`<rect class="tbl" x="${G.TX}" y="${G.TY}" width="${G.TW}" height="${G.TH}" rx="10" fill="${c}" fill-opacity=".1" stroke="${c}"/>`;
+    o+=`<text class="tbt" x="${G.TX+G.TW/2}" y="${G.TY+G.TH/2-12}" fill="${c}">${esc(t)}</text>`;
+    o+=`<text class="tbc" x="${G.TX+G.TW/2}" y="${G.TY+G.TH-20}">${filled} / ${a.length}名</text>`;
     seatGeom(a.length).forEach((g,s)=>{
       const p=a[s];
       if(p==null){o+=`<g class="seat e" transform="translate(${g.x} ${g.y})"><rect width="${g.w}" height="${g.h}" rx="10"/><text class="sn" x="${g.w/2}" y="${g.h/2}">${s+1}</text></g>`;return}
