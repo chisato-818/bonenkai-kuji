@@ -440,11 +440,19 @@ function buddyOk(cfg,at){
     if(!Object.keys(at).some(j=>+j!==+b&&at[j]===at[b]&&genderOf(cfg,+j)===g))return false}
   return true;
 }
+/* 席番号まで決まっている人（名前：席番号）。FIXED の卓のその席に座る。まだ引いていない間も、その席は空けておく */
+const FIXEDSEAT={"西澤 泰夫":1};
+const fixedSeatOf=(cfg,i)=>{const n=FIXEDSEAT[String(cfg.names[i]||'').trim()];return n?n-1:null};
+/* まだ引いていない人のために空けておく席（卓→{席の番号:その人}） */
+function reservedSeats(cfg,hist,except){
+  const r={};for(let i=0;i<cfg.n;i++){if(i===except||hist['p'+i]||absent(cfg,i))continue;const t=fixedOf(cfg,i),s=fixedSeatOf(cfg,i);if(t&&s!=null)(r[t]=r[t]||{})[s]=i}
+  return r;
+}
 const fixedOf=(cfg,i)=>{const t=FIXED[String(cfg.names[i]||'').trim()];return t&&cfg.tables.includes(t)?t:null};
 /* まだ引いていない「席が決まっている人」を、先にそのテーブルに座っている扱いにした記録を作る */
 function withFixed(cfg,hist,p){
   const h={...hist};
-  for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i]||absent(cfg,i))continue;const t=fixedOf(cfg,i);if(t)h['p'+i]={t,at:0,reserved:1}}
+  for(let i=0;i<cfg.n;i++){if(i===p||hist['p'+i]||absent(cfg,i))continue;const t=fixedOf(cfg,i);if(t){const fs=fixedSeatOf(cfg,i);h['p'+i]=fs!=null?{t,s:fs,at:0,reserved:1}:{t,at:0,reserved:1}}}
   return h;
 }
 const ATTRS=[
@@ -490,7 +498,7 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=null,out=null){
   /* 席（隣同士）：すでに席が決まっている人の並び */
   const arrBy={},seated=new Set();
   T.forEach((t,i)=>arrBy[t]=Array(Math.min(cfg.caps[i]||0,MAXSEAT)).fill(null));
-  Object.entries(hist).forEach(([k,h])=>{const a=arrBy[h.t];if(!a||h.reserved)return;
+  Object.entries(hist).forEach(([k,h])=>{const a=arrBy[h.t];if(!a||(h.reserved&&!Number.isInteger(h.s)))return;
     if(Number.isInteger(h.s)&&h.s>=0&&h.s<a.length&&a[h.s]==null){a[h.s]=+k.slice(1);seated.add(+k.slice(1))}});
   const seatCan=(i,t)=>!seat||seatFit(cfg,arrBy[t],Object.keys(at).filter(j=>at[j]===t&&!seated.has(+j)).map(Number).concat([i]));
   if(p!=null){
@@ -578,7 +586,8 @@ function pickT0(cfg,hist,p){
   if(ok2.length)cand=ok2;
   /* 席：隣に同じ部署（営業系はひとくくり）の人がいない空き席がある卓を優先 */
   {const byT=seatsOf(cfg,Object.fromEntries(Object.entries(hist).filter(([k,h])=>!h.reserved))).byT,g=sgOf(cfg,p);
-   const hasSeat=t=>{const a=byT[t]||[];return a.some((v,i)=>{if(v!=null||NB(i,a.length).some(j=>a[j]!=null&&nbBad(cfg,a[j],p)))return false;const b=a.slice();b[i]=p;return hSeatOk(cfg,b)})};
+   const rsv=reservedSeats(cfg,hist,p);
+   const hasSeat=t=>{const a=byT[t]||[];return a.some((v,i)=>{if(v!=null||(rsv[t]&&(i in rsv[t]))||NB(i,a.length).some(j=>a[j]!=null&&nbBad(cfg,a[j],p)))return false;const b=a.slice();b[i]=p;return hSeatOk(cfg,b)})};
    const c2=cand.filter(x=>hasSeat(x.t));if(c2.length)cand=c2;}
   /* ③ 部署 → 男女 → 社長部長 → 入社浅い の順に、同じグループの人が少ないテーブルに絞る */
   A.forEach(a=>{if(a.me){const m=Math.min(...cand.map(x=>same(a,x.t)));cand=cand.filter(x=>same(a,x.t)===m)}});
@@ -625,7 +634,7 @@ function seatFit(cfg,arr,extra){
 /* at（人→テーブル）の通りに座ったとき、どのテーブルも隣同士にならずに座れるか */
 function seatsAllOk(cfg,hist,at){
   const byT={};cfg.tables.forEach((t,i)=>byT[t]={arr:Array(Math.min(cfg.caps[i]||0,MAXSEAT)).fill(null),extra:[]});
-  Object.entries(hist).forEach(([k,h])=>{const b=byT[h.t];if(!b||h.reserved)return;
+  Object.entries(hist).forEach(([k,h])=>{const b=byT[h.t];if(!b||(h.reserved&&!Number.isInteger(h.s)))return;
     if(Number.isInteger(h.s)&&h.s>=0&&h.s<b.arr.length&&b.arr[h.s]==null)b.arr[h.s]=+k.slice(1)});
   Object.keys(at).forEach(i=>{const b=byT[at[i]];if(b&&!b.arr.includes(+i))b.extra.push(+i)});
   return cfg.tables.every(t=>seatFit(cfg,byT[t].arr,byT[t].extra));
@@ -636,7 +645,11 @@ function seatsAllOk(cfg,hist,at){
    ・間の席が埋まったあとに来た人は、1つおきの席のうち、両隣に同じ部署の人がいない席に座る
    1卓の営業系は4名まで（卓の人数の上限で決まる）なので、この並べ方で席が足りなくなることはない */
 function pickS(cfg,hist,t,p){
-  const a=seatsOf(cfg,hist).byT[t]||[],grp=p==null?'':sgOf(cfg,p);
+  const a0=seatsOf(cfg,hist).byT[t]||[],grp=p==null?'':sgOf(cfg,p);
+  /* 席番号まで決まっている人は、その席が空いていればそこ */
+  if(p!=null){const fs=fixedSeatOf(cfg,p);if(fixedOf(cfg,p)===t&&fs!=null&&fs<a0.length&&a0[fs]==null)return fs}
+  /* まだ引いていない人のために空けておく席は、その人が座っているものとして扱う */
+  const a=a0.slice(),rs=reservedSeats(cfg,hist,p)[t]||{};for(const k in rs)if(a[+k]==null)a[+k]=rs[k];
   const free=a.map((v,i)=>v==null?i:-1).filter(i=>i>=0);
   if(!free.length)return null;
   const same=i=>{if(p==null)return 0;let c=NB(i,a.length).filter(j=>a[j]!=null&&nbBad(cfg,a[j],p)).length;
