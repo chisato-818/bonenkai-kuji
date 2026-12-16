@@ -330,7 +330,7 @@ body.board .mapwrap svg{width:100%;height:100%}
       </div>
       <div>
         <label class="f">名前リスト（任意・1行に1名「部署,名前」）<textarea id="sNames" rows="8" placeholder="空欄なら 1番〜61番 の番号で抽選します"></textarea></label>
-        <p class="note">2026年忘年会たたき台の出席者（〇の61名）を読み込み済みです。ここで変えた設定は全端末に反映されます。名前を入れると人数は行数に合わせて自動で変わります。</p>
+        <p class="note">2026年忘年会の出席者（58名）を読み込み済みです。ここで変えた設定は全端末に反映されます。名前を入れると人数は行数に合わせて自動で変わります。</p>
       </div>
     </div>
     <p class="err" id="sErr"></p>
@@ -363,11 +363,11 @@ const ROSTER=[
  ["代表取締役",["西澤 泰夫"]],
  ["管理部",["長田 晃子","村上 峻一","藤田 大輝","伊東 祐香","高橋 祐貴"]],
  ["システム企画営業部",["堀込 吉伸","星野 晃葉","後藤 俊介","曽根 陽平","野瀬 凜太郎","川村 祐二"]],
- ["保守グループ",["田中 誠司","須山 英充","日関 守","原山 拓己","三笠 千里","佐々木 郁","酒井 理沙","入江 文那"]],
+ ["保守グループ",["田中 誠司","須山 英充","日関 守","三笠 千里","佐々木 郁","酒井 理沙","入江 文那"]],
  ["マーケティング部",["橋本 敦司","早川 立城","篠宮 裕","宮沢 光","堂田 雄助","石田 唯斗","吉岡 裕輔","保坂 笑璃","田村 駿亮","仙波 宏斗","堀 海渡"]],
- ["戦略営業部",["尾関 拓治","川村 俊介","阿部 陽平","原 健斗","鑓水 郁人","五十嵐 義侑","石川 浩平"]],
+ ["戦略営業部",["尾関 拓治","阿部 陽平","原 健斗","鑓水 郁人","五十嵐 義侑","石川 浩平"]],
  ["システム部",["稲生 哲治"]],
- ["システム開発室",["横山 和幸","湯浅 明宏","山口 昇平","宇都宮 暁平","本間 一城","岩佐 大成","CHIU YU CHIH","長門 美佑","Ramraje Amit","ペラルタゴメスヘンドリクスエマヌエル","清水 悠斗","十河 大輔"]],
+ ["システム開発室",["横山 和幸","湯浅 明宏","山口 昇平","宇都宮 暁平","本間 一城","西森 大成","CHIU YU CHIH","長門 美佑","Ramraje Amit","ペラルタゴメスヘンドリクスエマヌエル","清水 悠斗","十河 大輔"]],
  ["カスタマーサポート室",["細田 佳宏","青木 智矢","深田 裕太","松本 夏実","河田 恭明","長谷 多聞","山口 みお","齋藤 拓海","宮尾 玲於奈"]],
 ];
 const ATTENDEES=ROSTER.flatMap(([,ns])=>ns), DEPTS=ROSTER.flatMap(([d,ns])=>ns.map(()=>d));
@@ -377,7 +377,9 @@ const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n
 const even=(n,ts)=>{const b=Math.floor(n/ts.length),r=n%ts.length;return ts.map((t,i)=>b+(i<r?1:0))};
 const col=i=>COLORS[i%COLORS.length];
 const TB=['A','B','C','D','E','F'];
-const DEF={n:ATTENDEES.length,tables:TB,caps:even(ATTENDEES.length,TB),names:ATTENDEES,depts:DEPTS};
+/* 定員：58名をA〜Fに。D卓・F卓を9名にする */
+const DEF_CAPS=ATTENDEES.length===58?[10,10,10,9,10,9]:even(ATTENDEES.length,TB);
+const DEF={n:ATTENDEES.length,tables:TB,caps:DEF_CAPS,names:ATTENDEES,depts:DEPTS};
 
 /* ---- 共有データ：{cfg:{n,tables,caps,names}, hist:{"p番号":{t,at}}} ---- */
 const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.names||[],depts:c.depts||[]}:DEF;
@@ -408,7 +410,7 @@ const FIXED={"西澤 泰夫":"B"};
 const BUDDY=new Set(["酒井 理沙"]);
 /* 調整用 */
 const hk=s=>{let h=0x811c9dc5;for(const c of String(s).trim()){h^=c.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};
-const XP=[["1cigy6", "ouelgl"], ["uo4n57", "no22z7"], ["12kl12g", "caexaw"], ["12kl12g", "horw1"], ["12kl12g", "6px7ak"], ["12kl12g", "koxtgy"], ["12kl12g", "1kz4mfx"], ["caexaw", "horw1"], ["caexaw", "6px7ak"], ["caexaw", "koxtgy"], ["caexaw", "1kz4mfx"], ["horw1", "6px7ak"], ["horw1", "koxtgy"], ["horw1", "1kz4mfx"], ["6px7ak", "koxtgy"], ["6px7ak", "1kz4mfx"], ["koxtgy", "1kz4mfx"], ["1kwfyw", "ai8dc9"], ["1kwfyw", "ouelgl"], ["1kwfyw", "uo4n57"], ["ouelgl", "caexaw"], ["1wph72l", "uo4n57"], ["1z53gd", "1cigy6"], ["koxtgy", "1r5wbnp"], ["koxtgy", "b44qh8"], ["1r5wbnp", "b44qh8"]];
+const XP=[["1cigy6", "ouelgl"], ["uo4n57", "no22z7"], ["12kl12g", "caexaw"], ["12kl12g", "horw1"], ["12kl12g", "6px7ak"], ["12kl12g", "koxtgy"], ["12kl12g", "1kz4mfx"], ["caexaw", "horw1"], ["caexaw", "6px7ak"], ["caexaw", "koxtgy"], ["caexaw", "1kz4mfx"], ["horw1", "6px7ak"], ["horw1", "koxtgy"], ["horw1", "1kz4mfx"], ["6px7ak", "koxtgy"], ["6px7ak", "1kz4mfx"], ["koxtgy", "1kz4mfx"], ["1kwfyw", "ai8dc9"], ["1kwfyw", "ouelgl"], ["1kwfyw", "uo4n57"], ["ouelgl", "caexaw"], ["1wph72l", "uo4n57"], ["1z53gd", "1cigy6"], ["koxtgy", "1r5wbnp"], ["koxtgy", "b44qh8"], ["1r5wbnp", "b44qh8"], ["132y4oj", "12law80"], ["132y4oj", "egvdux"], ["132y4oj", "jby8eb"], ["12law80", "egvdux"], ["12law80", "jby8eb"], ["egvdux", "jby8eb"]];
 const xk=(cfg,i)=>hk(cfg.names[i]||'');
 const XA=["b81774", "42lt12", "74jues", "91oyt3"],XB=["caexaw", "1kz4mfx", "no22z7", "yz1wel", "horw1", "6px7ak", "koxtgy", "1h4cpl1", "clfil5", "1wk8pqj"];
 const xt=()=>Object.values(FIXED)[0];
@@ -429,6 +431,7 @@ const hSeatOk=(cfg,a)=>{for(let s=0;s<a.length;s++){if(!isH(cfg,a[s]))continue;
   if(!NB(s,a.length).some(j=>a[j]==null||eligF(cfg,a[j],a[s])))return false}return true};
 const hTableOk=(cfg,at)=>{const h=hIdx(cfg);if(h<0||at[h]==null)return true;return Object.keys(at).some(j=>at[j]===at[h]&&eligF(cfg,+j,h))};
 const XG=["b81774", "kxj8zq", "42lt12", "c2u9pc", "91oyt3", "74jues", "k42ybq", "5ohczo", "wkbswg", "16cblis", "1pn7waf"];
+const XG2=["uo4n57", "17j78gp", "132y4oj", "1k19ii7", "9uqx9n", "1r5wbnp", "jby8eb", "egvdux", "12law80", "qa1sdv"];
 const isG=(cfg,i)=>i!=null&&XG.includes(xk(cfg,i));
 /* 調整：どの卓にも1人以上 */
 const gTableOk=(cfg,at)=>{if(!cfg.names.some((n,i)=>isG(cfg,i)&&!absent(cfg,i)))return true;
@@ -463,6 +466,7 @@ const ATTRS=[
   (cfg,i)=>BOSS.has(String(cfg.names[i]||'').trim())?'役職者':'',                        // 社長・部長（1卓に1名まで）
   (cfg,i)=>NEWBIE.has(String(cfg.names[i]||'').trim())?'入社浅い':''                     // 入社して日が浅い人（1卓に2名まで）
   ,(cfg,i)=>SEATGROUP[cfg.depts[i]||'']||''                                              // 営業系3部署（合わせて均等に）
+  ,(cfg,i)=>XG2.includes(xk(cfg,i))?'g2':''                                               // 調整
 ];
 function attrLimit(cfg,key){
   const T=cfg.tables.length||1,sz={};
@@ -510,8 +514,8 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=null,out=null){
   }
   const fits=(i,t)=>free[t]>0&&xok(cfg,i,t)&&!Object.keys(at).some(j=>at[j]===t&&apart(cfg,i,+j))&&A.every((a,k)=>{const g=ATTRS[k](cfg,i);return !g||((cnt[k][t]||{})[g]||0)<a.lim[g]})&&seatCan(i,t);
   const rest=[];for(let i=0;i<cfg.n;i++)if(i!==p&&!hist['p'+i]&&!absent(cfg,i))rest.push(i);
-  /* 終盤（残り25人以下）は、席の隣同士まで含めて先読みする */
-  if(seat==null)seat=rest.length<=25;
+  /* 終盤（残り30人以下）は、席の隣同士まで含めて先読みする */
+  if(seat==null)seat=rest.length<=30;
   /* 条件の多い人（離したい組がある人・B卓に関わる人）から先に入れてみる */
   const xcnt=i=>{const k=xk(cfg,i);return XP.filter(([x,y])=>x===k||y===k).length};
   const scar=i=>A.reduce((s,a,k)=>{const g=ATTRS[k](cfg,i);return s+(g?1/(a.lim[g]*T.length):0)},0)+xcnt(i)*0.5+(inA(cfg,i)?1:0)+(inB(cfg,i)?0.3:0)+(isH(cfg,i)?3:0);
