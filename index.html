@@ -735,13 +735,13 @@ const histList=()=>Object.entries(H).map(([k,v])=>({p:+k.slice(1),t:v.t,at:v.at}
 
 /* ---- 配置図（SVG）----
    上（テレビ側）が前。席は机の4辺に置き、机を一周する並び。
-   定員10→上3・右2・下3・左2、11→上4・右2・下3・左2、9→上3・右2・下2・左2、8→上3・右1・下3・左1。
+   定員10→上3・右2・下3・左2、11→上3・右2・下4・左2、9→上2・右2・下3・左2、8→上3・右1・下3・左1。
    席番号は上の辺の左端を1番として時計回り（上 左→右、右 上→下、下 右→左、左 下→上）。 */
 const G={SW:92,SH:84,SG:4,EH:66,TW:276,TH:150,EG:8,BW:476,BH:334,GX:40,GY:40,X0:24,Y0:110};  /* 上下の辺の席はテーブルより左右にはみ出してよい */
 G.TX=G.SW+G.EG;G.TY=G.SH+G.EG;
 function seatGeom(c){
   c=Math.min(c,MAXSEAT);
-  const e=c>=9?2:c>=4?1:0,rest=c-2*e,top=Math.ceil(rest/2),bot=rest-top;
+  const e=c>=9?2:c>=4?1:0,rest=c-2*e,top=Math.floor(rest/2),bot=rest-top;  /* 上下で数が違うときは、後ろ（下）を多くする */
   const row=(n,y)=>{const w=n*G.SW+(n-1)*G.SG,x0=G.TX+(G.TW-w)/2;return [...Array(n).keys()].map(k=>({x:x0+k*(G.SW+G.SG),y,w:G.SW,h:G.SH}))};
   const side=(n,x)=>{const h=n*G.EH+(n-1)*G.SG,y0=G.TY+(G.TH-h)/2;return [...Array(n).keys()].map(k=>({x,y:y0+k*(G.EH+G.SG),w:G.SW,h:G.EH}))};
   return [...row(top,0),...side(e,G.TX+G.TW+G.EG),...row(bot,G.TY+G.TH+G.EG).reverse(),...side(e,0).reverse()];
