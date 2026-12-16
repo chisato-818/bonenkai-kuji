@@ -427,9 +427,11 @@ const eligF=(cfg,i,h)=>genderOf(cfg,i)==='女性'&&!isN(cfg,i)&&i!==h&&sgOf(cfg,
 /* 隣どうしにしてはいけない組み合わせ（同じグループ・調整） */
 const nbBad=(cfg,x,y)=>{const gx=sgOf(cfg,x);return (gx&&gx===sgOf(cfg,y))||(isH(cfg,x)&&isN(cfg,y))||(isH(cfg,y)&&isN(cfg,x))};
 /* 並びの確認（席が埋まっていない所は、あとで条件に合う人が来られるものとして扱う） */
-const hSeatOk=(cfg,a)=>{for(let s=0;s<a.length;s++){if(!isH(cfg,a[s]))continue;
+/* 調整（隣の席）は使わない設定 */
+const H_NEIGHBOR=false;
+const hSeatOk=(cfg,a)=>{if(!H_NEIGHBOR)return true;for(let s=0;s<a.length;s++){if(!isH(cfg,a[s]))continue;
   if(!NB(s,a.length).some(j=>a[j]==null||eligF(cfg,a[j],a[s])))return false}return true};
-const hTableOk=(cfg,at)=>{const h=hIdx(cfg);if(h<0||at[h]==null)return true;return Object.keys(at).some(j=>at[j]===at[h]&&eligF(cfg,+j,h))};
+const hTableOk=(cfg,at)=>{const h=hIdx(cfg);if(!H_NEIGHBOR||h<0||at[h]==null)return true;return Object.keys(at).some(j=>at[j]===at[h]&&eligF(cfg,+j,h))};
 const XG=["b81774", "kxj8zq", "42lt12", "c2u9pc", "91oyt3", "74jues", "k42ybq", "5ohczo", "wkbswg", "16cblis", "1pn7waf"];
 const XG2=["uo4n57", "17j78gp", "132y4oj", "1k19ii7", "9uqx9n", "1r5wbnp", "jby8eb", "egvdux", "12law80", "qa1sdv"];
 const isG=(cfg,i)=>i!=null&&XG.includes(xk(cfg,i));
@@ -438,7 +440,7 @@ const gTableOk=(cfg,at)=>{if(!cfg.names.some((n,i)=>isG(cfg,i)&&!absent(cfg,i)))
   return cfg.tables.every((t,k)=>!(cfg.caps[k]>0)||Object.keys(at).some(j=>at[j]===t&&isG(cfg,+j)))};
 const apart=(cfg,i,j)=>{const a=xk(cfg,i),b=xk(cfg,j);return XP.some(([x,y])=>(a===x&&b===y)||(a===y&&b===x))};
 const genderOf=(cfg,i)=>ATTRS[1](cfg,i);
-const needsBuddy=(cfg,i)=>BUDDY.has(String(cfg.names[i]||'').trim());
+const needsBuddy=(cfg,i)=>BUDDY.has(String(cfg.names[i]||'').trim())||isH(cfg,i);
 /* 全員の行き先（人→テーブル）が、BUDDY の条件を満たしているか */
 function buddyOk(cfg,at){
   for(const b in at){if(!needsBuddy(cfg,+b))continue;const g=genderOf(cfg,+b);
@@ -545,10 +547,10 @@ function canComplete(cfg,hist,p,t0,A,tries=10,seat=null,out=null){
         !Object.keys(at).some(j=>+j!==+b&&at[j]===t&&genderOf(cfg,+j)===g)));
       const hh_=hIdx(cfg);
       if(lonely.length)best=lonely;
-      else if(hh_>=0&&at[hh_]!=null&&eligF(cfg,i,hh_)&&c.includes(at[hh_])&&!Object.keys(at).some(j=>at[j]===at[hh_]&&eligF(cfg,+j,hh_)))best=[at[hh_]];
+      else if(H_NEIGHBOR&&hh_>=0&&at[hh_]!=null&&eligF(cfg,i,hh_)&&c.includes(at[hh_])&&!Object.keys(at).some(j=>at[j]===at[hh_]&&eligF(cfg,+j,hh_)))best=[at[hh_]];
       else if(inA(cfg,i)&&c.includes(xt())&&!Object.keys(at).some(j=>at[j]===xt()&&inA(cfg,+j)))best=[xt()];
       else if(isG(cfg,i)&&c.some(t=>!Object.keys(at).some(j=>at[j]===t&&isG(cfg,+j))))best=c.filter(t=>!Object.keys(at).some(j=>at[j]===t&&isG(cfg,+j)));
-      else if(i===hh_){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&eligF(cfg,+j,hh_)));if(w.length)best=w}
+      else if(H_NEIGHBOR&&i===hh_){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&eligF(cfg,+j,hh_)));if(w.length)best=w}
       else if(needsBuddy(cfg,i)){const w=c.filter(t=>Object.keys(at).some(j=>at[j]===t&&genderOf(cfg,+j)===g));if(w.length)best=w}
       put(i,best[Math.floor(Math.random()*best.length)]);
     }
@@ -683,7 +685,8 @@ function pickS(cfg,hist,t,p){
         /* 調整：対象の人の隣に、条件に合う人が来やすくする */
         const hs=a.indexOf(hi),lonely=hs>=0&&!NB(hs,a.length).some(j=>a[j]!=null&&eligF(cfg,a[j],hi));
         let adj=0;
-        if(p===hi){if(nb.some(j=>arr[j]!=null&&eligF(cfg,arr[j],hi)))adj+=30;else if(nb.length===2&&nb.every(j=>arr[j]==null))adj+=10}
+        if(!H_NEIGHBOR){}
+        else if(p===hi){if(nb.some(j=>arr[j]!=null&&eligF(cfg,arr[j],hi)))adj+=30;else if(nb.length===2&&nb.every(j=>arr[j]==null))adj+=10}
         else if(lonely&&NB(hs,a.length).includes(i))adj+=eligF(cfg,p,hi)?30:-30;
         const sc=samples.filter(ex=>seatFit(cfg,arr,ex)).length*10+pref(i)+adj;
         if(sc>best){best=sc;bs=[i]}else if(sc===best)bs.push(i)});
