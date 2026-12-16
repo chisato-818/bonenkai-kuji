@@ -330,7 +330,7 @@ body.board .mapwrap svg{width:100%;height:100%}
       </div>
       <div>
         <label class="f">名前リスト（任意・1行に1名「部署,名前」）<textarea id="sNames" rows="8" placeholder="空欄なら 1番〜61番 の番号で抽選します"></textarea></label>
-        <p class="note">2026年忘年会たたき台の出席者（〇の61名）を読み込み済みです。ここで変えた設定は全端末に反映されます。名前を入れると人数は行数に合わせて自動で変わります。</p>
+        <p class="note">2026年忘年会の出席者（58名）を読み込み済みです。ここで変えた設定は全端末に反映されます。名前を入れると人数は行数に合わせて自動で変わります。</p>
       </div>
     </div>
     <p class="err" id="sErr"></p>
@@ -363,11 +363,11 @@ const ROSTER=[
  ["代表取締役",["西澤 泰夫"]],
  ["管理部",["長田 晃子","村上 峻一","藤田 大輝","伊東 祐香","高橋 祐貴"]],
  ["システム企画営業部",["堀込 吉伸","星野 晃葉","後藤 俊介","曽根 陽平","野瀬 凜太郎","川村 祐二"]],
- ["保守グループ",["田中 誠司","須山 英充","日関 守","原山 拓己","三笠 千里","佐々木 郁","酒井 理沙","入江 文那"]],
+ ["保守グループ",["田中 誠司","須山 英充","日関 守","三笠 千里","佐々木 郁","酒井 理沙","入江 文那"]],
  ["マーケティング部",["橋本 敦司","早川 立城","篠宮 裕","宮沢 光","堂田 雄助","石田 唯斗","吉岡 裕輔","保坂 笑璃","田村 駿亮","仙波 宏斗","堀 海渡"]],
- ["戦略営業部",["尾関 拓治","川村 俊介","阿部 陽平","原 健斗","鑓水 郁人","五十嵐 義侑","石川 浩平"]],
+ ["戦略営業部",["尾関 拓治","阿部 陽平","原 健斗","鑓水 郁人","五十嵐 義侑","石川 浩平"]],
  ["システム部",["稲生 哲治"]],
- ["システム開発室",["横山 和幸","湯浅 明宏","山口 昇平","宇都宮 暁平","本間 一城","岩佐 大成","CHIU YU CHIH","長門 美佑","Ramraje Amit","ペラルタゴメスヘンドリクスエマヌエル","清水 悠斗","十河 大輔"]],
+ ["システム開発室",["横山 和幸","湯浅 明宏","山口 昇平","宇都宮 暁平","本間 一城","西森 大成","CHIU YU CHIH","長門 美佑","Ramraje Amit","ペラルタゴメスヘンドリクスエマヌエル","清水 悠斗","十河 大輔"]],
  ["カスタマーサポート室",["細田 佳宏","青木 智矢","深田 裕太","松本 夏実","河田 恭明","長谷 多聞","山口 みお","齋藤 拓海","宮尾 玲於奈"]],
 ];
 const ATTENDEES=ROSTER.flatMap(([,ns])=>ns), DEPTS=ROSTER.flatMap(([d,ns])=>ns.map(()=>d));
@@ -377,7 +377,9 @@ const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n
 const even=(n,ts)=>{const b=Math.floor(n/ts.length),r=n%ts.length;return ts.map((t,i)=>b+(i<r?1:0))};
 const col=i=>COLORS[i%COLORS.length];
 const TB=['A','B','C','D','E','F'];
-const DEF={n:ATTENDEES.length,tables:TB,caps:even(ATTENDEES.length,TB),names:ATTENDEES,depts:DEPTS};
+/* 定員：58名をA〜Fに。D卓・F卓を9名にする */
+const DEF_CAPS=ATTENDEES.length===58?[10,10,10,9,10,9]:even(ATTENDEES.length,TB);
+const DEF={n:ATTENDEES.length,tables:TB,caps:DEF_CAPS,names:ATTENDEES,depts:DEPTS};
 
 /* ---- 共有データ：{cfg:{n,tables,caps,names}, hist:{"p番号":{t,at}}} ---- */
 const norm=c=>c&&c.tables?{n:c.n||0,tables:c.tables||[],caps:c.caps||[],names:c.names||[],depts:c.depts||[]}:DEF;
